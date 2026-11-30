@@ -412,7 +412,7 @@ Only comment on PRs if there are failures:
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/parse-ci-reports@33462c06bcbbd9144d7f661929e61953604b444d # 4.3.2
+- uses: hoverkraft-tech/ci-github-common/actions/quality/parse-ci-reports@fb44045f079aaed5e7efe21138194a32c9b19025 # 4.3.4
   with:
     # Paths to report files (glob patterns supported, one per line or comma-separated).
     # Each explicit path or glob must match a file after exclusions; missing reports fail the action.
