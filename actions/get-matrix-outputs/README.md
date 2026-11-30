@@ -39,7 +39,7 @@ Workaround for <https://github.com/orgs/community/discussions/26639>.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@33462c06bcbbd9144d7f661929e61953604b444d # 4.3.2
+- uses: hoverkraft-tech/ci-github-common/actions/get-matrix-outputs@fb44045f079aaed5e7efe21138194a32c9b19025 # 4.3.4
   with:
     # The name of the artifact to download.
     # This input is required.
