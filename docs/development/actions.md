@@ -80,9 +80,10 @@ The dedicated completion-workflow test calls the workflow and exercises its
 actual inline script for rejected results. It uses the hosted runner's `yq`
 and the Node.js assertion library, with no npm installation.
 
-Test callers select the action directory, native output paths and whether to
-collect coverage. They do not select publication destinations or configure
-comments. JUnit is required for every package; enabled coverage requires LCOV.
+Test callers select the action directory and whether to collect coverage.
+The Node.js action discovers the packages' JUnit and LCOV outputs automatically.
+Callers do not configure report paths, publication destinations or comments.
+Test results are required for every package; enabled coverage is also required.
 One outer `publish-ci-reports.yml` call publishes the results from all checks.
 
 CI runs on every pull request, including changes targeting another PR branch.

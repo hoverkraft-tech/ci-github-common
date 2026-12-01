@@ -4,7 +4,7 @@ on:
 permissions: {}
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@38b1a93ae12faf6b8482f10bd002b306e105ec27 # PR #624 (unreleased)
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@7357a32ac2222654f1de2e28432f96d8e0a7670a # PR #624
     name: Test lint-pull-request-title
     permissions:
       actions: read
@@ -17,7 +17,7 @@ jobs:
       lint: ""
       code-ql: ""
       dependency-review: false
-      test: '{"test-results":"junit.xml","test-coverage":"lcov.info"}'
+
   integration-tests:
     name: Validate event title with repository configuration
     if: ${{ github.event.pull_request }}
