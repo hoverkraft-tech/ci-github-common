@@ -4,13 +4,12 @@ on:
 permissions: {}
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@38b1a93ae12faf6b8482f10bd002b306e105ec27 # PR #624 (unreleased)
     name: Test publish-ci-reports
     permissions:
+      actions: read
       contents: read
-      id-token: write
       packages: read
-      pull-requests: write
       security-events: write
     with:
       working-directory: actions/quality/publish-ci-reports
@@ -18,6 +17,4 @@ jobs:
       lint: ""
       code-ql: ""
       dependency-review: false
-      # FIXME: Remove legacy publication options after Node.js #624 is released.
-      # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
-      test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'
+      test: '{"coverage":false,"test-results":"junit.xml"}'

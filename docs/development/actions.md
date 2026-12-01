@@ -54,6 +54,9 @@ it refuses deletion of successful evidence and uses GitHub's artifact SDK.
 Each JavaScript action's dedicated test workflow calls the
 [Node.js `continuous-integration.yml`](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.yml)
 workflow directly. It owns setup, dependency installation and package tests.
+Its test action validates native JUnit and LCOV reports and uploads the report
+artifact in the test job, including after a test failure. Each command receives
+a fresh `CI_REPORTS_DIR`; `CI_TEST_COVERAGE` selects coverage collection.
 Keep action integration tests as separate jobs in the dedicated workflow.
 CodeQL and dependency review run once for the repository through the same
 Node.js workflow, with build, lint and tests disabled for that call.
@@ -77,18 +80,12 @@ The dedicated completion-workflow test calls the workflow and exercises its
 actual inline script for rejected results. It uses the hosted runner's `yq`
 and the Node.js assertion library, with no npm installation.
 
-Common uses released Node.js tooling to preserve the release order. Until
-[Node.js #624](https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624) is
-released, its existing test options retain native artifacts and disable legacy
-PR comments. The outer workflow downloads those artifacts and calls local
-`prepare-ci-reports` before publication. This temporary bridge requires JUnit
-and LCOV for every package. The released
-workflow still writes per-test summaries; the consolidated summary and comment
-belong to the outer publication workflow.
+Test callers select the action directory, native output paths and whether to
+collect coverage. They do not select publication destinations or configure
+comments. JUnit is required for every package; enabled coverage requires LCOV.
+One outer `publish-ci-reports.yml` call publishes the results from all checks.
 
-After releasing Node.js's producer API, update these direct workflow calls and
-remove the bridge and legacy publication options together. Keep the migration
-after Common's release to avoid a circular dependency.
+CI runs on every pull request, including changes targeting another PR branch.
 
 ## Validation
 

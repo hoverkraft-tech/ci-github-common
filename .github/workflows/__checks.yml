@@ -13,9 +13,8 @@ jobs:
     permissions: &nodejs-ci-permissions
       actions: read
       contents: read
-      id-token: write
       packages: read
-      pull-requests: write
+      pull-requests: read
       security-events: write
     with:
       build: ""
