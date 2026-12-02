@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   security:
     name: Security checks
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@7357a32ac2222654f1de2e28432f96d8e0a7670a # PR #624
     permissions: &nodejs-ci-permissions
       actions: read
       contents: read

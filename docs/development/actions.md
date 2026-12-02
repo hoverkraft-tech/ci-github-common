@@ -80,7 +80,8 @@ The dedicated completion-workflow test calls the workflow and exercises its
 actual inline script for rejected results. It uses the hosted runner's `yq`
 and the Node.js assertion library, with no npm installation.
 
-Test callers select the action directory and whether to collect coverage.
+Test callers select the action directory. Coverage is enabled by default for
+all nine packages, with no report options in their workflow calls.
 The Node.js action discovers the packages' JUnit and LCOV outputs automatically.
 Callers do not configure report paths, publication destinations or comments.
 Test results are required for every package; enabled coverage is also required.
