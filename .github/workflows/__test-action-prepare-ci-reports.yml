@@ -17,4 +17,3 @@ jobs:
       lint: ""
       code-ql: ""
       dependency-review: false
-      test: '{"coverage":false}'
