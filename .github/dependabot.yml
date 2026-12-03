@@ -69,3 +69,22 @@ updates:
       time: "04:00"
     cooldown:
       default-days: 7
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: friday
+      time: 04:00
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      commit-policy:
+        patterns:
+          - "@hoverkraft/commitlint-config"
+          - "@commitlint/*"
+    cooldown:
+      default-days: 7
+      semver-major-days: 7
+      semver-minor-days: 5
+      semver-patch-days: 3

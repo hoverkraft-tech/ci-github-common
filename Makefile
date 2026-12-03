@@ -17,7 +17,8 @@ lint-fix: ## Execute linting and fix
 		-e FIX_BIOME_FORMAT=true \
 	)
 
-setup: ## Install npm dependencies for all package.json files under actions/
+setup: ## Install repository tooling and action dependencies
+	npm ci --ignore-scripts
 	@echo "Installing npm dependencies for all packages..."
 	$(call run_npm_for_packages,install)
 
@@ -43,6 +44,7 @@ define run_linter
 	LINTER_IMAGE="linter:latest"; \
 	VOLUME="$$DEFAULT_WORKSPACE:$$DEFAULT_WORKSPACE"; \
 	docker build --platform linux/amd64 --build-arg UID=$(shell id -u) --build-arg GID=$(shell id -g) --tag $$LINTER_IMAGE .; \
+	docker run --rm --user $(shell id -u):$(shell id -g) -v "$$VOLUME" -w "$$DEFAULT_WORKSPACE" --entrypoint npm "$$LINTER_IMAGE" ci --ignore-scripts --no-audit --no-fund --cache /tmp/commitlint-npm-cache || exit $$?; \
 	docker run \
 		--platform linux/amd64 \
 		-v $$VOLUME \
