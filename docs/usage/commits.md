@@ -66,6 +66,8 @@ Before local linting, run `npm ci --ignore-scripts` at the repository root. The
 shared Super-Linter image supplies the conventional preset only. Repositories
 using another application language still need a root tooling manifest and lockfile,
 or a custom lint image that includes the pinned preset.
+This repository's `make setup` and `make lint` install the root tooling dependencies
+with lifecycle scripts disabled.
 
 Call both shared workflows and keep their versions aligned. Grant `contents: read`
 to the semantic workflow job so it can check out the repository configuration.
