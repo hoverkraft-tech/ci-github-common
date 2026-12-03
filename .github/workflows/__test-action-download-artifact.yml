@@ -1,14 +1,11 @@
----
 name: Internal - Tests for download-artifact action
-
-on: # yamllint disable-line rule:truthy
+on:
   workflow_call:
-
 permissions: {}
-
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@191d7230d57982bfc11d57f68b005f386a6d7fbf # 3.1.1
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    name: Test download-artifact
     permissions:
       contents: read
       id-token: write
@@ -19,9 +16,11 @@ jobs:
       working-directory: actions/download-artifact
       build: ""
       lint: ""
-      code-ql: '{"languages":"typescript","config-file":".github/codeql/config.yml"}'
-      test: '{"comment":false,"report-group":"test-action-download-artifact"}'
-
+      code-ql: ""
+      dependency-review: false
+      # FIXME: Remove legacy publication options after Node.js #624 is released.
+      # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+      test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'
   integration-tests:
     name: Download a new artifact and verify its contents
     runs-on: ubuntu-latest
@@ -31,7 +30,6 @@ jobs:
       - name: Arrange - Write a small artifact
         shell: bash
         run: printf '%s' 'artifact readiness contract' > "$RUNNER_TEMP/artifact.txt"
-
       - name: Arrange - Upload artifact
         id: upload
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -40,13 +38,11 @@ jobs:
           path: ${{ runner.temp }}/artifact.txt
           if-no-files-found: error
           retention-days: 1
-
       - name: Act - Download the uploaded artifact
         uses: $/actions/download-artifact
         with:
           artifact-ids: ${{ steps.upload.outputs.artifact-id }}
           path: ${{ runner.temp }}/downloaded-artifact
-
       - name: Assert - Verify downloaded contents
         shell: bash
         run: cmp "$RUNNER_TEMP/artifact.txt" "$RUNNER_TEMP/downloaded-artifact/artifact.txt"

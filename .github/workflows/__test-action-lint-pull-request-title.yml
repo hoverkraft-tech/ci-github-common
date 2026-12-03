@@ -1,13 +1,11 @@
 name: Internal - Tests for lint-pull-request-title action
-
 on:
   workflow_call:
-
 permissions: {}
-
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@191d7230d57982bfc11d57f68b005f386a6d7fbf # 3.1.1
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    name: Test lint-pull-request-title
     permissions:
       contents: read
       id-token: write
@@ -15,12 +13,14 @@ jobs:
       pull-requests: write
       security-events: write
     with:
-      working-directory: ./actions/quality/lint-pull-request-title
+      working-directory: actions/quality/lint-pull-request-title
       build: ""
       lint: ""
-      code-ql: '{"languages":"typescript","config-file":".github/codeql/config.yml"}'
-      test: '{"comment":false,"report-group":"test-action-lint-pull-request-title"}'
-
+      code-ql: ""
+      dependency-review: false
+      # FIXME: Remove legacy publication options after Node.js #624 is released.
+      # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+      test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'
   integration-tests:
     name: Validate event title with repository configuration
     if: ${{ github.event.pull_request }}
@@ -32,6 +32,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Validate pull request title
         uses: $/actions/quality/lint-pull-request-title

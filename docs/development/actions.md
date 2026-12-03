@@ -1,154 +1,176 @@
 # Maintaining actions
 
-Use Node.js 24 or later for the packages below. Keep implementation and test
-instructions in this guide; action descriptions and generated readmes describe
-how to use the actions.
+Use Node.js 24 or later. Public actions live under `actions/`; reusable workflows
+and a dedicated test workflow for each action live under `.github/workflows/`.
 
-## Action package structure
+## Reporting ownership
 
-JavaScript actions own their `package.json`, lockfile and ES modules under `src/`.
-Keep `*.test.js` beside the code they cover. Use `npm test` for Node's test runner,
-`npm run test:watch` during development and `npm run test:ci` for test output plus
-`coverage/lcov.info` and `coverage/junit.xml`. The CI command creates the coverage directory on a clean
-checkout; coverage output is not committed.
+There are two production reporting responsibilities:
 
-Follow `parse-ci-reports` for each JavaScript action: call the Node.js
-`continuous-integration` workflow with the action's working directory and explicit
-job permissions. Disable its build and lint jobs; keep CodeQL with the repository
-config, dependency review and GitHub coverage enabled. Set `test.comment` to false
-and `test.report-group` to the calling job ID in `__shared-ci.yml`. Source tests
-run through the package-owned `test:ci` script. One `ci-reports` job collects the
-native reports after all source-test jobs, including failures, and updates one
-coverage comment with separate figures for each action. It also combines test
-results and lint summaries; individual producer comments stay disabled.
-Each action's integration workflow exercises its public entrypoint. Actions with
-runtime dependencies bundle them with their licenses; dependency-free helpers
-load their own source without adding a build step.
+- `prepare-ci-reports` delegates native conversion and validation to maintained
+  tools and uploads the resulting report artifact.
+- `publish-ci-reports` gathers those artifacts, publishes lint/test annotations,
+  and prepares report files. Its collection module selects the current check
+  attempt; its Handlebars template defines the summary and comment presentation.
 
-## Updating npm dependencies
+The reusable publication workflow owns coverage uploads and final delivery.
+It prepares reports once, uploads selected providers and languages through a
+matrix, then publishes one summary and comment after the uploads finish.
+Every writable PR receives the compact overview, independently of coverage upload
+providers. Tests, lint and coverage have separate sections; failed checks and
+incomplete evidence stay visible. The summary includes full diagnostics, while
+the `comment` reporters opt into category diagnostics in the PR comment.
+The action supplies artifact-relative file paths; upload jobs do not reconstruct
+language-specific paths. An empty matrix is skipped. Upload failures remain
+failures and appear in the final report; other matrix entries still run.
 
-From an interactive terminal at the repository root, run:
+Language CI workflows call their lint and test actions to produce report artifacts.
+Keep publication jobs, reporter inputs and provider credentials out of these
+workflows. The outer caller invokes `publish-ci-reports.yml` once for all checks.
 
-```bash
-make npm-update
+Each action owns its source, package, lockfile and bundled distribution. Actions
+compose with `uses:`; they never import another action's files. No runtime npm
+installation is needed. Reviewdog and the .NET coverage runtime are provisioned
+by maintained setup actions, with versions pinned in metadata.
+
+Keep one class per source file, named after its responsibility. Preparation
+separates test, lint and coverage adapters; publication separates artifact
+collection, publication policy and presentation. Reviewdog owns lint annotations,
+and the workflow composes upstream upload actions. Local code handles report provenance,
+repository paths, rerun selection and the Hoverkraft presentation.
+
+Do not add native format parser classes or external-service clients. Prefer a
+runner's existing reporter, then a maintained converter. Add a format only for a
+concrete consumer and validate it with an actual sample. Provider upload behavior
+belongs to the upstream action. Keep workflow status policy in
+[`check-jobs.yml`](../../.github/workflows/check-jobs.yml), a single GitHub Script
+step with no package or bundle.
+
+The `discard-report-fixtures` helper is restricted to negative integration fixtures;
+it refuses deletion of successful evidence and uses GitHub's artifact SDK.
+
+## Action test workflows
+
+Each JavaScript action's dedicated test workflow calls the
+[Node.js `continuous-integration.yml`](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.yml)
+workflow directly. It owns setup, dependency installation and package tests.
+Keep action integration tests as separate jobs in the dedicated workflow.
+CodeQL and dependency review run once for the repository through the same
+Node.js workflow, with build, lint and tests disabled for that call.
+See [download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
+
+All nine action packages collect source coverage in CI. Their `test:ci` scripts
+honor `CI_TEST_COVERAGE` so secondary runtime-matrix jobs can retain detailed
+tests without duplicate instrumentation. Isolated distribution checks do not
+collect coverage: the source test run owns that measurement.
+
+The publication workflow has no separate JavaScript package. Its implementation
+is tested through the publication action's Node.js CI; its workflow test verifies
+the artifact and summary from the actual outer publication job.
+
+Repository checks run in [a reusable workflow](../../.github/workflows/__checks.yml)
+whose `job-results` output is `${{ toJSON(jobs) }}`. GitHub supplies every job's
+result, including failures and skips. The outer workflow waits for that call,
+publishes reports and checks both the individual results and publication. Adding
+a check does not require updating a second list of required jobs.
+The dedicated completion-workflow test calls the workflow and exercises its
+actual inline script for rejected results. It uses the hosted runner's `yq`
+and the Node.js assertion library, with no npm installation.
+
+Common uses released Node.js tooling to preserve the release order. Until
+[Node.js #624](https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624) is
+released, its existing test options retain native artifacts and disable legacy
+PR comments. The outer workflow downloads those artifacts and calls local
+`prepare-ci-reports` before publication. This temporary bridge requires JUnit
+and LCOV for every package. The released
+workflow still writes per-test summaries; the consolidated summary and comment
+belong to the outer publication workflow.
+
+After releasing Node.js's producer API, update these direct workflow calls and
+remove the bridge and legacy publication options together. Keep the migration
+after Common's release to avoid a circular dependency.
+
+## Validation
+
+```sh
+npm ci --ignore-scripts --prefix actions/quality/prepare-ci-reports
+npm test --prefix actions/quality/prepare-ci-reports
+npm run build --prefix actions/quality/prepare-ci-reports
+npm ci --ignore-scripts --prefix actions/quality/publish-ci-reports
+npm test --prefix actions/quality/publish-ci-reports
+npm run build --prefix actions/quality/publish-ci-reports
+make lint
 ```
 
-The target uses [npm-check-updates](https://github.com/raineorshine/npm-check-updates)
-to select dependency upgrades for each package under `actions/`, excluding
-`node_modules/` and `dist/`. It downloads the tool through npm when needed, without
-adding it to the action dependencies. Accept the install prompt after selecting
-upgrades to update installed dependencies and `package-lock.json`. Review the
-changes, run `make test`, and rebuild affected distributions as described below.
+Use focused integration tests for actual converter binaries and hosted tests for
+artifact transport and publication. Organize tests by the class or workflow they exercise, use `describe` and `it`,
+and mark Arrange, Act and Assert sections. Keep shared synthetic fixtures in the
+action package's `tests/fixtures/` directory.
+Test observable contracts, including failed
+commands, invalid evidence, fork permissions and partial reruns. Do not copy the
+upstream tools' parser test suites into this repository.
 
-## CI report parser
+Preparation applies a temporary `patch-package` fix during source tests and builds
+for [JUnit root layouts](https://github.com/ctrf-io/junit-to-ctrf/pull/93). Remove
+the patch and its build dependency after upgrading to the fixed release.
 
-The parser lives in `actions/quality/parse-ci-reports`. Its `src/models/` define
-report data, `src/parsers/` handle report formats, and `src/formatters/` produce
-summaries and Markdown. `ReportPathResolver.js` resolves paths and auto-detection;
-`ReportParserCore.js` coordinates parsing; `src/index.js` is the action entrypoint.
+Regenerate action/workflow readmes through CI Dokumentor after metadata changes.
+See the [consumer contract](../../.github/workflows/publish-ci-reports.md).
 
-From the repository root, install the locked dependencies and run the tests and
-distribution check:
+### Action structure pattern
 
-```bash
-cd actions/quality/parse-ci-reports
-npm ci --ignore-scripts
-npm test
-npm run check:dist
+Actions follow the structure below. Related quality actions are grouped under
+`actions/quality/` using the same structure.
+
+```text
+actions/{action-name}/
+├── action.yml        # Action definition with inputs/outputs
+├── README.md         # Usage documentation (auto-generated by CI Dokumentor)
+└── *.js/other files  # Optional helper scripts or assets
 ```
 
-After changing source or dependencies, run `npm run build` and commit the complete
-`dist/` directory, including third-party licenses. Do not edit generated files.
-`npm run check:dist` rebuilds and fails if output differs from Git, including added
-or removed files. Run it again after committing the rebuilt distribution.
+### Development standards
 
-The shared distribution workflow discovers packages declaring `build` and
-`check:dist`, then checks them on a host and in a container. Its shared test action
-copies only `dist/` to a temporary directory and runs the package-owned
-`test:distribution` script with `ACTION_ENTRYPOINT` pointing at the isolated bundle.
-The parser uses one public-entrypoint suite in `src/index.test.js` for both runs.
-Local `npm test` exercises source; the shared action runs the same assertions
-against the isolated bundle through `test:distribution`. CodeQL
-scans maintained source and excludes the generated copy; dependency review checks
-the lockfile. Repository package commands also skip distribution metadata.
+1. **Pinned dependencies** - reference external actions by their full commit SHA with the version in a comment.
+2. **Composite-first** - encapsulate logic in composite actions and keep scripts minimal.
+3. **Early validation** - validate inputs up front using GitHub Script or shell guards and fail fast with helpful messages.
+4. **Consistent branding** - set `author: hoverkraft` and `branding.color: blue` with an appropriate icon in every `action.yml`.
 
-To add a report format:
-
-1. Extend `BaseParser` with `canParse()`, `parse()`, `getCategory()` and
-   `getAutoPatterns()`. Override `getPriority()` when format detection needs to
-   run before a more general parser.
-2. Register the parser in `ParserFactory`.
-3. Add parsing tests and a public-entrypoint fixture, then rebuild the distribution.
-4. Update the action's `action.yml` description or leading documentation comments
-   and regenerate its
-   [usage documentation](../../actions/quality/parse-ci-reports/README.md#supported-formats).
-
-See [ADR 0001](../adr/0001-bundle-ci-report-parser.md) for the bundle decision and
-dated validation evidence.
-
-## Distribution automation
-
-The composite action in `actions/action-distributions` owns discovery, build and
-publication logic. It bundles its YAML parser to read trusted workflow definitions
-without runtime installation. Install its locked dependencies before testing:
+## Development Workflow
 
 ```bash
-npm ci --ignore-scripts --prefix actions/action-distributions
-npm test --prefix actions/action-distributions
-npm run check:dist --prefix actions/action-distributions
+make lint        # Run Super Linter (dockerized)
+make lint-fix    # Run Super Linter with autofix enabled
+gh act -W .github/workflows/<workflow>.yml  # Exercise workflows locally when needed
 ```
 
-Tests cover bot identities, custom inputs, grouped updates, artifact validation,
-stale heads, atomic commits, package discovery, trusted workflow resolution and
-same-App loop prevention. The shared distribution matrix also runs the publication
-contracts against an isolated bundle on the host and in a container. Rebuild and
-commit `dist/` after source or dependency changes. Keep tests beside the
-action and maintain the security contract recorded in
-[ADR 0002](../adr/0002-audit-action-dependency-distributions.md).
+### Dependency updates
 
-Run `npm test --prefix actions/quality/test-action-distribution` to validate
-isolated execution, missing runtime dependencies, failure propagation and cleanup.
+[Dependabot](../../.github/dependabot.yml) is the primary dependency updater for Dockerfile
+images, GitHub Actions, npm, and devcontainer dependencies.
+[Renovate](../../.github/renovate.json) only updates tags and digests in `uses: docker://...`
+action references, including Ratchet and Super-Linter, which
+[Dependabot does not support](https://github.com/dependabot/dependabot-core/issues/8362).
+Super-Linter's Dockerfile and workflow references receive separate update pull
+requests from their respective bots; review them together to keep the images aligned.
 
-Allowed dependency updates regenerate bundles in the same PR through the shared
-distribution workflow. Human source changes must include their rebuilt bundles.
+The [Renovate workflow](../../.github/workflows/__renovate.yml) runs on Fridays at 04:23 UTC
+and supports manual dispatch. A seven-day release delay applies when registry
+timestamps are available. GHCR updates remain eligible because Renovate's
+[Docker datasource](https://docs.renovatebot.com/modules/datasource/docker/)
+only provides release timestamps for Docker Hub.
 
-The rebuild workflow uses `ci-github-nodejs/actions/setup-node` for tooling and
-`get-package-manager` for locked installation and script commands. It configures
-the first affected package, then installs and builds each affected directory
-with those commands. Selected packages must use the same package manager. The
-explicit `node-version` is applied after shared setup so package version files
-do not override the requested build runtime.
+The workflow uses the `CI_BOT_APP_CLIENT_ID` variable and `CI_BOT_APP_PRIVATE_KEY`
+secret. The GitHub App
+must be installed on this repository with Checks read access and Contents, Issues,
+Pull requests, Commit statuses, and Workflows write access. Renovate opens pull
+requests for review; automatic merging is disabled.
 
-For a pnpm workspace, select `working-directories: .`
-and the workspace's bundling script with `build-script`. Commit the root
-`packageManager` pin and `pnpm-lock.yaml`. Installation uses the frozen lockfile;
-`ignore-scripts: false` permits lifecycle hooks subject to pnpm's build approvals.
-Set `output-directory: actions/**/dist` for bundles below `actions/`, or use
-newline-separated literal directories and patterns (`*`, `**`, `?`). Patterns are
-relative to each selected package. Both jobs resolve them against committed
-directories in the trusted PR base revision; PR-created paths cannot expand the
-writer's scope. New directories become eligible after merging to the default branch.
-Hidden and `node_modules` directories are excluded. Every pattern must match a
-directory; duplicate or overlapping resolved paths fail. The writer requires
-`required-files` in every resolved directory. Keep both event callers' patterns
-and size limits equal.
+## File Structure
 
-The default serialized artifact limit is 20 MiB. `max-artifact-size` can raise it
-to 128 MiB for workspaces, with at most 1,000 files and 50 MiB per file. Large
-changes upload blobs separately, preserve the parent tree and create one commit.
-The final ref update compares the expected head and never forces or retries a
-conflict. Unlike small changes, this Git Data API path does not automatically
-sign commits; check repository signing rules before enabling it. The trusted
-writer still never installs dependencies or executes repository code.
-
-The npm-oriented `test-action-distributions` workflow requires one package-owned
-bundle and a `test:distribution` contract. Workspace consumers of the rebuild
-workflow retain their own `check:dist` and action integration checks.
-
-## Generated documentation
-
-Edit each action's `action.yml` description, leading documentation comments and
-input/output metadata, or a reusable workflow's leading documentation comments.
-Put examples containing workflow expressions in leading comments so GitHub does
-not evaluate them as action metadata. The existing documentation generation
-workflow updates readmes through CI Dokumentor. Do not edit generated files by hand.
+```text
+actions/                      # Composite GitHub Actions
+.github/workflows/            # Reusable workflows (.yml) with accompanying docs (.md)
+Dockerfile                    # Super Linter container definition
+Makefile                      # Lint helpers
+```

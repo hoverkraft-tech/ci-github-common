@@ -1,0 +1,305 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+const { PrepareReports } = await import(
+	process.env.ACTION_ENTRYPOINT || "./index.js"
+);
+function createPreparationFixture(t) {
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "prepare-reports-test-"));
+	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+	const directory = path.join(root, "reports");
+	fs.mkdirSync(directory);
+	fs.mkdirSync(path.join(root, "app"));
+	fs.writeFileSync(
+		path.join(root, "app", "source.js"),
+		"export const answer = 42;\n",
+	);
+	const outputs = {};
+	const action = new PrepareReports({
+		core: {
+			setOutput: (key, value) => {
+				outputs[key] = value;
+			},
+		},
+		context: { runId: 1, job: "test", sha: "a".repeat(40), payload: {} },
+	});
+	return {
+		root,
+		directory,
+		outputs,
+		action,
+		options: {
+			directory,
+			workspace: root,
+			temporaryDirectory: root,
+			outcome: "success",
+		},
+	};
+}
+
+describe("PrepareReports", () => {
+	for (const rootTag of ["testsuite", "testsuites"])
+		it(`native ${rootTag} failures remain valid evidence and fail the producer`, async (t) => {
+			// Arrange
+			const fixture = createPreparationFixture(t);
+			fs.writeFileSync(
+				path.join(fixture.directory, "junit.xml"),
+				`<${rootTag}><testcase name="passes"/><testcase name="fails"><failure message="expected"/></testcase></${rootTag}>`,
+			);
+			// Act
+			const { root, bundle } = await fixture.action.prepare({
+				...fixture.options,
+				definition: JSON.stringify({
+					name: "Tests",
+					reports: [{ kind: "test" }],
+				}),
+			});
+			await fixture.action.finish(root, "skipped");
+			// Assert
+			assert.deepEqual(bundle.errors, []);
+			assert.equal(bundle.reports[0].summary.failed, 1);
+			assert.equal(fixture.outputs.failed, true);
+			assert.ok(fs.existsSync(path.join(root, "native", "1-junit.xml")));
+		});
+
+	it("one Vitest/Jest JSON file supplies test results and Istanbul coverage", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		const input = JSON.parse(
+			fs.readFileSync(
+				new URL("../tests/fixtures/jest-report.json", import.meta.url),
+				"utf8",
+			),
+		);
+		fs.writeFileSync(
+			path.join(fixture.directory, "results.json"),
+			JSON.stringify(input),
+		);
+		// Act
+		const { root, bundle } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({
+				name: "Tests",
+				project: "app",
+				reports: [
+					{ kind: "test" },
+					{ kind: "coverage", language: "JavaScript" },
+				],
+			}),
+		});
+		// Assert
+		assert.deepEqual(bundle.errors, []);
+		assert.equal(bundle.reports.length, 2);
+		assert.equal(fs.readdirSync(path.join(root, "native")).length, 1);
+		assert.equal(bundle.reports[0].summary.passed, 1);
+		assert.equal(bundle.reports[0].summary.failed, 1);
+		assert.equal(bundle.reports[0].summary.skipped, 1);
+		assert.match(
+			fs.readFileSync(path.join(root, bundle.reports[1].file), "utf8"),
+			/filename="app\/source.js"/,
+		);
+	});
+
+	it("discovery separates native result kinds and keeps valid evidence beside malformed reports", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		fs.mkdirSync(path.join(fixture.directory, "nested"));
+		fs.writeFileSync(
+			path.join(fixture.directory, "nested", "suite.xml"),
+			'<testsuite><testcase name="passes"/></testsuite>',
+		);
+		fs.writeFileSync(
+			path.join(fixture.directory, "measurement.xml"),
+			"<coverage><project/></coverage>",
+		);
+		fs.writeFileSync(
+			path.join(fixture.directory, "measurement.info"),
+			"SF:source.js\nDA:1,1\nend_of_record\n",
+		);
+		fs.writeFileSync(path.join(fixture.directory, "invalid.json"), "{");
+		fs.writeFileSync(path.join(fixture.directory, "unused.info"), "");
+		fs.writeFileSync(
+			path.join(fixture.directory, "index.html"),
+			"<!DOCTYPE html><html/>",
+		);
+		fs.symlinkSync(
+			path.join(fixture.root, "app", "source.js"),
+			path.join(fixture.directory, "outside.xml"),
+		);
+		// Act
+		const { root, bundle } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({
+				name: "Tests",
+				reports: [{ kind: "test" }, { kind: "coverage" }],
+			}),
+		});
+		// Assert
+		assert.deepEqual(
+			bundle.reports.map((report) => report.kind),
+			["test", "coverage", "coverage"],
+		);
+		assert.equal(bundle.reports[0].summary.passed, 1);
+		assert.equal(bundle.errors.length, 2);
+		assert.match(bundle.errors.join("\n"), /invalid.json/);
+		assert.match(bundle.errors.join("\n"), /leaves its directory/);
+		assert.ok(
+			fs
+				.readdirSync(path.join(root, "native"))
+				.some((file) => file.endsWith("invalid.json")),
+		);
+	});
+
+	it("discovery requires a supported output for each requested kind", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		fs.writeFileSync(
+			path.join(fixture.directory, "unknown.json"),
+			JSON.stringify({ message: "No structured test results" }),
+		);
+		// Act
+		const { bundle } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({
+				name: "Tests",
+				reports: [{ kind: "test" }, { kind: "coverage" }],
+			}),
+		});
+		// Assert
+		assert.equal(bundle.reports.length, 0);
+		assert.equal(bundle.errors.length, 2);
+		assert.match(bundle.errors[0], /Missing required test report/);
+		assert.match(bundle.errors[1], /Missing required coverage report/);
+	});
+
+	it("discovers Cobertura declarations while rejecting entity definitions", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		const declaration =
+			'<!DOCTYPE coverage SYSTEM "http://cobertura.sourceforge.net/xml/coverage-04.dtd">';
+		fs.writeFileSync(
+			path.join(fixture.directory, "coverage.xml"),
+			`${declaration}<coverage><packages/></coverage>`,
+		);
+		fs.writeFileSync(
+			path.join(fixture.directory, "unsafe.xml"),
+			'<!DOCTYPE coverage [<!ENTITY secret SYSTEM "file:///etc/passwd">]><coverage>&secret;</coverage>',
+		);
+
+		// Act
+		const { root, bundle } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({
+				name: "Coverage",
+				reports: [{ kind: "coverage" }],
+			}),
+		});
+
+		// Assert
+		assert.equal(bundle.reports.length, 1);
+		assert.equal(bundle.reports[0].kind, "coverage");
+		assert.deepEqual(bundle.errors, ["unsafe.xml: Unsafe report XML."]);
+		assert.match(
+			fs.readFileSync(path.join(root, bundle.reports[0].file), "utf8"),
+			/<!DOCTYPE coverage SYSTEM/,
+		);
+	});
+
+	it("missing, malformed and escaping reports cannot satisfy the producer contract", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		fs.writeFileSync(
+			path.join(fixture.directory, "bad.xml"),
+			"<testsuite><testcase></testsuite>",
+		);
+		fs.symlinkSync(
+			path.join(fixture.root, "app", "source.js"),
+			path.join(fixture.directory, "outside.xml"),
+		);
+		// Act
+		const { bundle } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({
+				name: "Tests",
+				reports: [
+					{ kind: "test", pattern: "missing.xml" },
+					{ kind: "test", pattern: "bad.xml" },
+					{ kind: "test", pattern: "outside.xml" },
+				],
+			}),
+		});
+		// Assert
+		assert.equal(bundle.reports.length, 0);
+		assert.equal(bundle.errors.length, 3);
+		assert.match(bundle.errors.join("\n"), /Missing required/);
+		assert.match(bundle.errors.join("\n"), /unsafe|Invalid/);
+		assert.match(bundle.errors.join("\n"), /leaves its directory/);
+	});
+
+	it("a converter's zero exit does not hide a rejected coverage file", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		for (const name of ["good.xml", "bad.xml"])
+			fs.writeFileSync(path.join(fixture.directory, name), "<coverage/>");
+		const { root } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({
+				name: "Tests",
+				project: "app",
+				reports: [{ kind: "coverage", pattern: "*.xml" }],
+			}),
+		});
+		fs.mkdirSync(path.join(root, "coverage"));
+		fs.writeFileSync(
+			path.join(root, "coverage", "Summary.json"),
+			JSON.stringify({ summary: { coverablelines: 1 } }),
+		);
+		fs.writeFileSync(
+			path.join(root, "coverage", "Cobertura.xml"),
+			'<coverage><sources/><packages><package><classes><class filename="source.js"><lines><line number="1" hits="1" branch="true" condition-coverage="50% (1/2)"/></lines></class></classes></package></packages></coverage>',
+		);
+		fixture.action.exec = {
+			async getExecOutput(_command, args) {
+				const target = args
+					.find((arg) => arg.startsWith("-targetdir:"))
+					.slice(11);
+				fs.mkdirSync(target);
+				fs.writeFileSync(
+					path.join(target, "Summary.json"),
+					JSON.stringify({ summary: { coverablelines: 1 } }),
+				);
+				return {
+					exitCode: 0,
+					stdout: "Error during reading report",
+					stderr: "",
+				};
+			},
+		};
+		// Act
+		await fixture.action.finish(
+			root,
+			"success",
+			"reportgenerator",
+			path.join(fixture.root, "app"),
+			fixture.root,
+		);
+		// Assert
+		const retained = JSON.parse(
+			fs.readFileSync(path.join(root, "report.json")),
+		);
+		assert.equal(retained.errors.length, 2);
+		assert.match(retained.errors[0], /Error during reading report/);
+		assert.match(
+			fs.readFileSync(path.join(root, "coverage", "Cobertura.xml"), "utf8"),
+			/filename="app\/source.js"/,
+		);
+		assert.equal(fs.readdirSync(path.join(root, "native")).length, 2);
+		assert.match(
+			fs.readFileSync(path.join(root, "coverage", "Cobertura.xml"), "utf8"),
+			/branch="true" condition-coverage="50% \(1\/2\)"/,
+		);
+	});
+});

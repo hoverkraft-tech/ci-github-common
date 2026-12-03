@@ -6,8 +6,8 @@
 	"type": "module",
 	"scripts": {
 		"test": "node --test",
-		"pretest:ci": "node -e \"require('node:fs').mkdirSync('coverage', { recursive: true })\"",
-		"test:ci": "node --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=coverage/junit.xml --test-reporter=lcov --test-reporter-destination=coverage/lcov.info --test"
+		"test:ci": "node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test",
+		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
 	},
 	"author": "hoverkraft",
 	"license": "MIT",

@@ -1,13 +1,11 @@
 name: Internal - Tests for test-action-distribution action
-
 on:
   workflow_call:
-
 permissions: {}
-
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@191d7230d57982bfc11d57f68b005f386a6d7fbf # 3.1.1
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    name: Test test-action-distribution
     permissions:
       contents: read
       id-token: write
@@ -18,9 +16,11 @@ jobs:
       working-directory: actions/quality/test-action-distribution
       build: ""
       lint: ""
-      code-ql: '{"languages":"typescript","config-file":".github/codeql/config.yml"}'
-      test: '{"comment":false,"report-group":"test-action-test-action-distribution"}'
-
+      code-ql: ""
+      dependency-review: false
+      # FIXME: Remove legacy publication options after Node.js #624 is released.
+      # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+      test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'
   integration-tests:
     name: Execute package distribution contracts (${{ matrix.environment }})
     runs-on: ubuntu-latest
@@ -28,7 +28,9 @@ jobs:
       contents: read
     strategy:
       matrix:
-        environment: [host, container]
+        environment:
+          - host
+          - container
     container: ${{ matrix.environment == 'container' && 'node:24' || '' }}
     steps:
       - name: Arrange - Package with a standalone distribution
@@ -44,7 +46,6 @@ jobs:
             fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ scripts: { 'test:distribution': 'node contract.cjs' } }));
             fs.writeFileSync(path.join(directory, 'dist/index.js'), 'exports.value = 42;');
             fs.writeFileSync(path.join(directory, 'contract.cjs'), 'require("node:assert/strict").equal(require(process.env.ACTION_ENTRYPOINT).value, 42);');
-
       - name: Act and assert - Run package-owned contract tests
         uses: $/actions/quality/test-action-distribution
         with:

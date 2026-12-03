@@ -1,0 +1,45 @@
+# Integration-test helper only. Production producers retain all native evidence.
+name: Discard verified negative report fixtures
+description: Remove only explicitly selected failing fixtures from this run attempt using the runtime artifact client.
+author: hoverkraft
+branding:
+  icon: trash-2
+  color: blue
+inputs:
+  artifact-ids:
+    description: Comma-separated result artifact IDs, after their expected failures have been asserted.
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Select current-run negative fixtures
+      id: plan
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        ARTIFACT_IDS: ${{ inputs.artifact-ids }}
+      with:
+        script: |
+          const { DiscardFixtures } = await import(require('node:url').pathToFileURL(`${process.env.ACTION_PATH}/dist/index.js`));
+          await new DiscardFixtures({ core, context }).plan(process.env.ARTIFACT_IDS);
+    - id: download
+      uses: $/actions/download-artifact
+      with:
+        artifact-ids: ${{ inputs.artifact-ids }}
+        path: ${{ steps.plan.outputs.directory }}
+    - name: Validate, discard and clean fixture staging
+      if: ${{ always() && steps.plan.outputs.root != '' }}
+      uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      env:
+        ACTION_PATH: ${{ github.action_path }}
+        FIXTURE_ROOT: ${{ steps.plan.outputs.root }}
+        DOWNLOAD_OUTCOME: ${{ steps.download.outcome }}
+      with:
+        script: |
+          const { DiscardFixtures } = await import(require('node:url').pathToFileURL(`${process.env.ACTION_PATH}/dist/index.js`));
+          const fixtures = new DiscardFixtures({ core, context });
+          try {
+            if (process.env.DOWNLOAD_OUTCOME === 'success') await fixtures.remove(process.env.FIXTURE_ROOT);
+          } finally {
+            fixtures.cleanup(process.env.FIXTURE_ROOT);
+          }

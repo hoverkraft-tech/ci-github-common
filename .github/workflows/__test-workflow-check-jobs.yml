@@ -1,0 +1,60 @@
+name: Internal - Tests for check-jobs workflow
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  success:
+    uses: $/.github/workflows/check-jobs.yml
+    with:
+      job-results: '{"tests":{"result":"success"},"docs":{"result":"skipped"}}'
+      allow-skipped: docs
+  validation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Reject failed, cancelled, skipped and malformed job results
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const {stdout: script} = await exec.getExecOutput('yq', ['-r', '.jobs.check.steps[0].with.script', '.github/workflows/check-jobs.yml'], {silent: true});
+            const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+            const check = new AsyncFunction('process', 'core', script);
+            const evaluate = async (jobs, allowed = '') => {
+              const failures = [];
+              await check({env: {JOB_RESULTS: JSON.stringify(jobs), ALLOW_SKIPPED: allowed}}, {
+                setFailed: message => failures.push(message), info: () => {}
+              });
+              return failures;
+            };
+            assert.deepEqual(await evaluate({build: {result: 'success'}, tests: {result: 'failure'}, lint: {result: 'cancelled'}, reports: {result: 'skipped'}}), [
+              'tests: failure\nlint: cancelled\nreports: skipped'
+            ]);
+            for (const result of ['success', 'failure', 'cancelled', 'skipped']) {
+              assert.deepEqual(await evaluate({docs: {result}}, 'docs'), ['success', 'skipped'].includes(result) ? [] : [`docs: ${result}`]);
+            }
+            await assert.rejects(() => evaluate({docs: {result: 'success'}}, 'typo'), /Unknown job/);
+            for (const jobs of [null, [], {}, {test: {}}, {test: {result: 'neutral'}}, {'bad job': {result: 'success'}}]) {
+              await assert.rejects(() => evaluate(jobs), /job-results/);
+            }
+            await assert.rejects(() => check({env: {JOB_RESULTS: '{', ALLOW_SKIPPED: ''}}, {}), SyntaxError);
+            assert.deepEqual(await evaluate({tests: {result: 'success', outputs: {untrusted: 'ignored'}}}), []);
+            const grouped = (jobs) => ({
+              checks: {result: 'success', outputs: {'job-results': JSON.stringify(jobs)}},
+              reports: {result: 'success'}
+            });
+            assert.deepEqual(await evaluate(grouped({tests: {result: 'failure'}})), ['checks.tests: failure']);
+            assert.deepEqual(await evaluate(grouped({docs: {result: 'skipped'}})), ['checks.docs: skipped']);
+            assert.deepEqual(await evaluate(grouped({docs: {result: 'skipped'}}), 'checks.docs'), []);
+            assert.deepEqual(await evaluate({optional: {result: 'skipped', outputs: {'job-results': ''}}}, 'optional'), []);
+            await assert.rejects(() => evaluate(grouped({docs: {result: 'skipped'}}), 'docs'), /Unknown job/);
+            for (const jobs of [null, [], {}, {tests: {result: 'neutral'}}]) {
+              await assert.rejects(() => evaluate(grouped(jobs)), /job-results/);
+            }
+            await assert.rejects(() => evaluate({checks: {result: 'success', outputs: {'job-results': ''}}}), /job-results/);
+            core.info('Completion gate contracts passed.');

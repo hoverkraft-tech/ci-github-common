@@ -1,0 +1,171 @@
+## CI report
+
+[Workflow run and full summary]({{runUrl}}) · Commit `{{sha}}`
+
+{{#*inline "testRows"}}
+| Check | Project | Context | Result | Passed | Failed | Skipped |
+| ----- | ------- | ------- | ------ | -----: | -----: | ------: |
+{{#each this}}
+| {{name}}{{#if repeated}} ({{executions}} runs){{/if}} | `{{project}}` | {{variant}} | {{outcome}} | {{passed}} | {{failed}} | {{skipped}} |
+{{/each}}
+{{/inline}}
+{{#*inline "lintRows"}}
+| Check | Project | Context | Result | Findings |
+| ----- | ------- | ------- | ------ | -------- |
+{{#each this}}
+| {{name}}{{#if repeated}} ({{executions}} runs){{/if}} | `{{project}}` | {{variant}} | {{outcome}} | {{lint}} |
+{{/each}}
+{{/inline}}
+{{#if errors}}
+> [!WARNING]
+> **Reporting needs attention.** Results below may be incomplete.
+{{#each errors}}
+> - {{this}}
+{{/each}}
+
+{{/if}}
+{{#if jobFailures.length}}
+> [!WARNING]
+> **Workflow jobs need attention.** See the [job logs]({{runUrl}}).
+{{#each jobFailures}}
+> - **{{name}}**: {{result}}
+{{/each}}
+
+{{/if}}
+### Lint
+
+{{#if lint.count}}
+Passed checks: **{{lint.passedChecks}}**{{#if lint.problemChecks}} · Need attention: **{{lint.problemChecks}}**{{/if}}{{#if findingCount}} · Findings: **{{findingCount}}**{{/if}}
+
+{{#if lint.attention.length}}
+{{> lintRows lint.attention}}
+
+{{/if}}
+{{#if lint.successful.length}}
+<details>
+<summary>Successful lint checks ({{lint.successful.length}})</summary>
+
+{{> lintRows lint.successful}}
+
+</details>
+
+{{/if}}
+{{else}}
+No lint reports were received.
+
+{{/if}}
+{{#if findings}}
+<details>
+<summary>Lint diagnostics ({{findingCount}})</summary>
+
+| Level | File | Line | Finding |
+| ----- | ---- | ---: | ------- |
+{{#each findings}}
+| {{severity}} | {{file}} | {{line}} | {{message}} |
+{{/each}}
+
+Up to 50 findings are shown. Complete reports are retained in the workflow artifacts.
+
+</details>
+
+{{/if}}
+{{#each toolSummaries}}
+<details>
+<summary>{{name}} native report</summary>
+
+{{{markdown}}}
+
+</details>
+
+{{/each}}
+### Tests
+
+{{#if tests.count}}
+**{{tests.passed}} passed** · **{{tests.failed}} failed** · **{{tests.skipped}} skipped**{{#if tests.unresolved}} · **{{tests.unresolved}} pending or unknown**{{/if}}
+
+{{#if tests.attention.length}}
+**Checks needing attention**
+
+{{> testRows tests.attention}}
+
+{{/if}}
+{{#if tests.successful.length}}
+<details>
+<summary>Successful test checks ({{tests.successful.length}})</summary>
+
+{{> testRows tests.successful}}
+
+Totals count test executions, including runtime variants.
+
+</details>
+
+{{/if}}
+{{else}}
+No structured test results were received.
+
+{{/if}}
+{{#if testDetails}}
+<details>
+<summary>Test diagnostics</summary>
+
+{{{testDetails}}}
+
+</details>
+
+{{/if}}
+{{#unless omitCoverage}}
+### Test coverage
+
+{{#if coverage}}
+**{{coverage.linecoverage}}% lines**{{#if coverage.totalbranches}} · **{{coverage.branchcoverage}}% branches**{{/if}}
+
+{{coverage.coveredlines}} / {{coverage.coverablelines}} lines covered{{#if coverage.totalbranches}}; {{coverage.coveredbranches}} / {{coverage.totalbranches}} branches covered{{/if}}.
+
+Source: merged producer reports, calculated by ReportGenerator.
+{{#if coverageDestinations}}
+Configured uploads: **{{coverageDestinations}}**. External services may count partial lines differently.
+{{/if}}
+
+{{#if coverageChecks.length}}
+<details>
+<summary>Coverage by project and context</summary>
+
+| Check | Project | Context | Lines |
+| ----- | ------- | ------- | ----: |
+{{#each coverageChecks}}
+| {{name}} | `{{project}}` | {{variant}} | {{coverage}} |
+{{/each}}
+
+Project measurements are shown separately. The total above merges covered source lines; it does not average percentages.
+
+</details>
+
+{{/if}}
+{{else}}
+No coverage measurement was received.
+
+{{/if}}
+{{else}}
+{{#if coverageDestinations}}
+Coverage destinations: **{{coverageDestinations}}**. Measurements are also in the [Actions summary]({{runUrl}}).
+
+{{/if}}
+{{/unless}}
+{{#if jobs.length}}
+<details>
+<summary>Workflow jobs</summary>
+
+| Job | Result |
+| --- | ------ |
+{{#each jobs}}
+| {{name}} | {{result}} |
+{{/each}}
+
+</details>
+
+{{/if}}
+{{#if truncated}}
+This comment was shortened to fit GitHub's limit. See the [full summary]({{runUrl}}) for all checks and diagnostics.
+
+{{/if}}
+The required **CI complete** check determines whether this workflow passed. Jobs without structured reports remain available in the [workflow run]({{runUrl}}).

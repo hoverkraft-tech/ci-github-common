@@ -1,7 +1,10 @@
 # ADR 0001: Bundle the CI report parser
 
+Implementation superseded by [ADR 0004](0004-native-github-coverage.md).
+
 - Status: Proposed
 - Date: 2026-11-08
+- Superseded implementation boundaries: [ADR 0004](0004-native-github-coverage.md). Bundled action execution remains in use.
 - Related: [Pleey CI optimization, P2.2](https://github.com/cloud-native-aixmarseille/pleey/issues/475)
 
 ## Context

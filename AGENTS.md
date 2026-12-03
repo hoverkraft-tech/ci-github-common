@@ -16,7 +16,7 @@ This project is a collection of **opinionated GitHub Actions** and reusable work
 - **[Actions](README.md#actions)** – Catalog of available actions grouped by usage
 - **[Reusable Workflows](README.md#reusable-workflows)** – Ready-to-consume workflows for frequent CI automation needs
 - **[Contributing](README.md#contributing)** – Structure patterns, development standards, and review expectations
-- **[Development Workflow](README.md#development-workflow)** – Commands for linting, testing, and local verification
+- **[Development Workflow](docs/development/actions.md#development-workflow)** - Commands for linting, testing, and local verification
 
 ## Agent-specific development patterns
 

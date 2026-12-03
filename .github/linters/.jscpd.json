@@ -1,4 +1,8 @@
 {
 	"threshold": 5,
-	"ignore": ["actions/**/README.md", "actions/**/dist/**"]
+	"ignore": [
+		"actions/**/README.md",
+		"actions/**/dist/**",
+		"**/package-lock.json"
+	]
 }

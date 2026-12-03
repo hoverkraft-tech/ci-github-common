@@ -1,0 +1,34 @@
+{
+	"name": "prepare-ci-reports",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"license": "MIT",
+	"engines": {
+		"node": ">=24"
+	},
+	"scripts": {
+		"test": "npm run patch:dependencies && node --test src/*.test.js",
+		"build": "npm run patch:dependencies && node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js -o dist --target es2022 --no-cache --minify --license licenses.txt && cp node_modules/ctrf/dist/ctrf-schema-*.json dist/",
+		"check:dist": "npm run build && git diff --exit-code -- dist && test -z \"$(git ls-files --others --exclude-standard -- dist)\"",
+		"test:distribution": "node --test src/PrepareReports.test.js",
+		"test:ci": "npm run patch:dependencies && node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" src/*.test.js",
+		"patch:dependencies": "patch-package --error-on-fail",
+		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
+	},
+	"dependencies": {
+		"@microsoft/eslint-formatter-sarif": "3.1.0",
+		"ctrf": "0.6.0",
+		"fast-xml-parser": "5.12.1",
+		"istanbul-lib-coverage": "3.2.2",
+		"istanbul-lib-report": "3.0.1",
+		"istanbul-reports": "3.2.0",
+		"jest-junit": "17.0.0",
+		"junit-to-ctrf": "0.2.0",
+		"xml": "1.0.1"
+	},
+	"devDependencies": {
+		"@vercel/ncc": "0.45.0",
+		"patch-package": "8.0.1"
+	}
+}
