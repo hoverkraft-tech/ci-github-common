@@ -1,0 +1,10 @@
+{
+	"overrides": [
+		{
+			"files": "report.md.hbs",
+			"options": {
+				"parser": "markdown"
+			}
+		}
+	]
+}

@@ -1,0 +1,112 @@
+name: Internal - Common checks
+on:
+  workflow_call:
+    outputs:
+      job-results:
+        description: Every check result, supplied by GitHub without a duplicated needs list.
+        value: ${{ toJSON(jobs) }}
+permissions: {}
+jobs:
+  security:
+    name: Security checks
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    permissions: &nodejs-ci-permissions
+      actions: read
+      contents: read
+      id-token: write
+      packages: read
+      pull-requests: write
+      security-events: write
+    with:
+      build: ""
+      lint: ""
+      test: ""
+      code-ql: '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}'
+  test-bundled-actions:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/test-action-distributions.yml
+  test-action-distributions:
+    permissions: *nodejs-ci-permissions
+    uses: $/.github/workflows/__test-action-distributions.yml
+  test-action-test-action-distribution:
+    permissions: *nodejs-ci-permissions
+    uses: $/.github/workflows/__test-action-test-action-distribution.yml
+  lint:
+    name: linter
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+      packages: read
+      pull-requests: write
+      security-events: write
+      statuses: write
+    uses: $/.github/workflows/linter.yml
+  test-action-matrix-outputs:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-matrix-outputs.yml
+  test-action-create-and-merge-pull-request:
+    permissions: *nodejs-ci-permissions
+    uses: $/.github/workflows/__test-action-create-and-merge-pull-request.yml
+  test-action-lint-pull-request-title:
+    permissions: *nodejs-ci-permissions
+    uses: $/.github/workflows/__test-action-lint-pull-request-title.yml
+  test-action-checkout:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-checkout.yml
+  test-action-checkout-issue-comment:
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    uses: $/.github/workflows/__test-action-checkout-issue-comment.yml
+  test-action-get-github-actions-bot-user:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-get-github-actions-bot-user.yml
+  test-action-get-issue-number:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-get-issue-number.yml
+  test-action-need-fix-to-issue:
+    permissions: *nodejs-ci-permissions
+    uses: $/.github/workflows/__test-action-need-fix-to-issue.yml
+  test-action-repository-owner-is-organization:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-repository-owner-is-organization.yml
+  test-action-slugify:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-slugify.yml
+  test-action-download-artifact:
+    permissions: *nodejs-ci-permissions
+    uses: $/.github/workflows/__test-action-download-artifact.yml
+  test-action-working-directory:
+    permissions:
+      actions: read
+      contents: read
+    uses: $/.github/workflows/__test-action-working-directory.yml
+  test-action-publish-ci-reports:
+    uses: $/.github/workflows/__test-action-publish-ci-reports.yml
+    permissions: *nodejs-ci-permissions
+  test-action-discard-report-fixtures:
+    uses: $/.github/workflows/__test-action-discard-report-fixtures.yml
+    permissions: *nodejs-ci-permissions
+  test-workflow-check-jobs:
+    uses: $/.github/workflows/__test-workflow-check-jobs.yml
+    permissions:
+      contents: read
+  test-action-prepare-ci-reports:
+    uses: $/.github/workflows/__test-action-prepare-ci-reports.yml
+    permissions: *nodejs-ci-permissions

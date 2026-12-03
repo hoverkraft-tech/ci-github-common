@@ -1,0 +1,63 @@
+# Group checks in a reusable workflow exposing job-results: ${{ toJSON(jobs) }}.
+# Call this workflow with if: always(), needs: [checks, reports] and
+# job-results: ${{ toJSON(needs) }}. Exported group results are checked recursively,
+# so adding a check inside the group does not change the final dependency list.
+# Only job paths explicitly listed in allow-skipped may be skipped; failures and
+# cancellations always fail. See [publication examples](publish-ci-reports.md#consumer-workflow).
+name: Check jobs
+on:
+  workflow_call:
+    inputs:
+      job-results:
+        description: JSON needs or jobs context. Reusable groups expose their complete jobs context as a job-results output, which is validated along with the group and publication outcomes.
+        type: string
+        required: true
+      allow-skipped:
+        description: Newline-separated job paths that may intentionally be skipped, such as docs or checks.docs inside a reusable group. Failures and cancellations remain fatal.
+        type: string
+        default: ""
+permissions: {}
+jobs:
+  check:
+    name: Check jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          JOB_RESULTS: ${{ inputs.job-results }}
+          ALLOW_SKIPPED: ${{ inputs.allow-skipped }}
+        with:
+          script: |
+            const allowed = new Set(process.env.ALLOW_SKIPPED.split(/\r?\n/).map(name => name.trim()).filter(Boolean));
+            const failures = [];
+            const visited = new Set();
+            const check = (jobs, parent = '') => {
+              if (!jobs || typeof jobs !== 'object' || Array.isArray(jobs) || !Object.keys(jobs).length) {
+                throw new Error(`job-results must contain completed job results: ${parent || 'workflow'}.`);
+              }
+              for (const [name, job] of Object.entries(jobs)) {
+                const jobPath = parent ? `${parent}.${name}` : name;
+                if (!/^[a-zA-Z_][a-zA-Z0-9_-]*$/.test(name) || !['success', 'failure', 'cancelled', 'skipped'].includes(job?.result)) {
+                  throw new Error(`Invalid job-results entry: ${jobPath}.`);
+                }
+                visited.add(jobPath);
+                const allowedSkip = job.result === 'skipped' && allowed.has(jobPath);
+                if (job.result !== 'success' && !allowedSkip) {
+                  failures.push(`${jobPath}: ${job.result}`);
+                }
+                if (allowedSkip) continue;
+                if (Object.hasOwn(job.outputs || {}, 'job-results')) {
+                  if (typeof job.outputs['job-results'] !== 'string' || !job.outputs['job-results']) {
+                    throw new Error(`Missing job-results output: ${jobPath}.`);
+                  }
+                  check(JSON.parse(job.outputs['job-results']), jobPath);
+                }
+              }
+            };
+            check(JSON.parse(process.env.JOB_RESULTS));
+            for (const name of allowed) {
+              if (!visited.has(name)) throw new Error(`Unknown job in allow-skipped: ${name}.`);
+            }
+            if (failures.length) core.setFailed(failures.join('\n'));
+            else core.info('Every required CI dependency succeeded; only explicitly allowed skips were accepted.');

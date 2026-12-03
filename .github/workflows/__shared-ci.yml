@@ -1,168 +1,129 @@
 name: Internal - Common Continuous Integration tasks
-
 on:
   workflow_call:
-
 permissions: {}
-
 jobs:
-  test-bundled-actions:
-    permissions:
-      contents: read
-    uses: $/.github/workflows/test-action-distributions.yml
-
-  test-action-distributions:
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-distributions.yml
-
-  test-action-test-action-distribution:
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-test-action-distribution.yml
-
-  lint:
-    name: linter
+  checks:
+    uses: $/.github/workflows/__checks.yml
     permissions:
       actions: read
       contents: read
+      id-token: write
+      packages: read
+      pull-requests: write
+      security-events: write
       issues: write
-      packages: read
-      pull-requests: write
-      security-events: write
       statuses: write
-    uses: $/.github/workflows/linter.yml
-    with:
-      comment: false
-
-  test-action-matrix-outputs:
-    needs: lint
+  # FIXME: Remove this bridge when the action tests use the released Node.js #624 API.
+  # Released Node.js CI still emits native reports; Common must remain releasable first.
+  # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+  prepare-nodejs-reports:
+    name: Normalize reports from released Node.js CI (${{ matrix.project }})
+    needs: checks
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
-    uses: $/.github/workflows/__test-action-matrix-outputs.yml
-
-  test-action-create-and-merge-pull-request:
-    needs: lint
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-create-and-merge-pull-request.yml
-
-  test-action-lint-pull-request-title:
-    needs: lint
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-lint-pull-request-title.yml
-
-  test-action-checkout:
-    needs: lint
-    permissions:
-      contents: read
-    uses: $/.github/workflows/__test-action-checkout.yml
-
-  test-action-checkout-issue-comment:
-    needs: lint
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: $/.github/workflows/__test-action-checkout-issue-comment.yml
-
-  test-action-get-github-actions-bot-user:
-    needs: lint
-    permissions:
-      contents: read
-    uses: $/.github/workflows/__test-action-get-github-actions-bot-user.yml
-
-  test-action-get-issue-number:
-    needs: lint
-    permissions:
-      contents: read
-    uses: $/.github/workflows/__test-action-get-issue-number.yml
-
-  test-action-parse-ci-reports:
-    needs: lint
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-parse-ci-reports.yml
-
-  test-action-need-fix-to-issue:
-    needs: lint
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-need-fix-to-issue.yml
-
-  test-action-repository-owner-is-organization:
-    needs: lint
-    permissions:
-      contents: read
-    uses: $/.github/workflows/__test-action-repository-owner-is-organization.yml
-
-  test-action-slugify:
-    needs: lint
-    permissions:
-      contents: read
-    uses: $/.github/workflows/__test-action-slugify.yml
-
-  test-action-download-artifact:
-    needs: lint
-    permissions:
-      contents: read
-      id-token: write
-      packages: read
-      pull-requests: write
-      security-events: write
-    uses: $/.github/workflows/__test-action-download-artifact.yml
-
-  test-action-working-directory:
-    needs: lint
-    permissions:
-      contents: read
-    uses: $/.github/workflows/__test-action-working-directory.yml
-
-  test-workflow-ci-reports:
-    needs: lint
-    uses: $/.github/workflows/__test-workflow-ci-reports.yml
-    permissions:
-      contents: read
-      pull-requests: write
-
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - job: test-action-create-and-merge-pull-request
+            project: actions/create-and-merge-pull-request
+          - job: test-action-discard-report-fixtures
+            project: actions/quality/discard-report-fixtures
+          - job: test-action-distributions
+            project: actions/action-distributions
+          - job: test-action-download-artifact
+            project: actions/download-artifact
+          - job: test-action-lint-pull-request-title
+            project: actions/quality/lint-pull-request-title
+          - job: test-action-need-fix-to-issue
+            project: actions/need-fix-to-issue
+          - job: test-action-prepare-ci-reports
+            project: actions/quality/prepare-ci-reports
+          - job: test-action-publish-ci-reports
+            project: actions/quality/publish-ci-reports
+          - job: test-action-test-action-distribution
+            project: actions/quality/test-action-distribution
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Describe the native reports
+        id: native
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          PROJECT: ${{ matrix.project }}
+          OUTCOME: ${{ fromJSON(needs.checks.outputs.job-results || '{}')[matrix.job].result || 'failure' }}
+        with:
+          script: |-
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const project = process.env.PROJECT;
+            const reports = [{kind: 'test'}, {kind: 'coverage', language: 'JavaScript'}];
+            core.setOutput('directory', fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'nodejs-reports-')));
+            core.setOutput('pattern', `ci-reports-${process.env.GITHUB_RUN_ATTEMPT}-*-${project.replaceAll('/', '-')}-*`);
+            core.setOutput('definition', {name: 'Node.js action checks', project, reports});
+            core.setOutput('outcome', process.env.OUTCOME);
+      - name: Download the reports produced by Node.js CI
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: ${{ steps.native.outputs.pattern }}
+          path: ${{ steps.native.outputs.directory }}
+          merge-multiple: true
+      - name: Normalize and retain native reports
+        uses: $/actions/quality/prepare-ci-reports
+        with:
+          directory: ${{ steps.native.outputs.directory }}
+          definition: ${{ steps.native.outputs.definition }}
+          outcome: ${{ steps.native.outputs.outcome }}
+      - name: Clean downloaded native reports
+        if: ${{ always() && steps.native.outputs.directory != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          DIRECTORY: ${{ steps.native.outputs.directory }}
+        with:
+          script: await io.rmRF(process.env.DIRECTORY);
   reports:
     needs:
-      - lint
-      - test-action-distributions
-      - test-action-test-action-distribution
-      - test-action-lint-pull-request-title
-      - test-action-create-and-merge-pull-request
-      - test-action-parse-ci-reports
-      - test-action-need-fix-to-issue
-      - test-action-download-artifact
+      - checks
+      - prepare-nodejs-reports
     if: always()
-    uses: $/.github/workflows/ci-reports.yml
+    uses: $/.github/workflows/publish-ci-reports.yml
     permissions:
+      actions: read
       contents: read
       pull-requests: write
+      code-quality: write
+      id-token: write
+      security-events: write
+    with:
+      job-results: ${{ needs.checks.outputs.job-results || toJSON(needs) }}
+      lint-reporters: |
+        annotations
+        code-scanning
+  test-workflow-publish-ci-reports:
+    if: ${{ !cancelled() && needs.reports.result == 'success' }}
+    needs: reports
+    uses: $/.github/workflows/__test-workflow-publish-ci-reports.yml
+    permissions:
+      actions: read
+    with:
+      artifact-id: ${{ needs.reports.outputs.artifact-id }}
+      markdown: ${{ needs.reports.outputs.markdown }}
+  complete:
+    name: CI complete
+    if: always()
+    needs:
+      - checks
+      - prepare-nodejs-reports
+      - reports
+      - test-workflow-publish-ci-reports
+    uses: $/.github/workflows/check-jobs.yml
+    permissions: {}
     with:
       job-results: ${{ toJSON(needs) }}

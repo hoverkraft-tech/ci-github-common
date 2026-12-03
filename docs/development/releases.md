@@ -5,8 +5,8 @@ publish GitHub releases, and generate release summaries.
 
 ## Release preparation
 
-[Prepare release](../../.github/workflows/__prepare-release.yml) runs on pushes to
-`main` and when pull requests targeting `main` are opened, reopened, updated, or
+[Prepare release](../../.github/workflows/__prepare-release.yml) runs when pull
+requests targeting `main` are opened, reopened, updated, or
 edited. It applies the shared Conventional Commit labels to pull requests.
 
 The shared release configuration increments the major version for breaking
@@ -49,7 +49,7 @@ The workflow uses repository or inherited organization settings:
 | ------------------------ | -------- | ------------------------------------------------------------------------------- |
 | `CI_BOT_APP_CLIENT_ID`   | Variable | Identify the installed CI bot GitHub App.                                       |
 | `CI_BOT_APP_PRIVATE_KEY` | Secret   | Create an installation token with Contents write and Pull requests read access. |
-| `OPENAI_API_KEY`         | Secret   | Generate the release summary.                                                   |
+| `CHANGELOG_SUMMARY`      | Secret   | JSON provider configuration used to generate the release summary.               |
 
 The GitHub App must be installed on this repository and allowed to create release
 tags. Keep these settings available to the repository before enabling scheduled

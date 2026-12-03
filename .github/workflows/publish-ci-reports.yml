@@ -1,0 +1,361 @@
+# Use your language's test and lint actions, then call
+# `publish-ci-reports.yml` once after all producer jobs. The language actions
+# validate and upload reports automatically. No artifact IDs or report inventories
+# need to be forwarded.
+#
+# Language `continuous-integration.yml` workflows only orchestrate checks. Their
+# lint and test actions own report validation and artifact upload. These workflows
+# accept execution settings, such as the command and coverage collection;
+# publication destinations, credentials and write permissions belong to the outer
+# `publish-ci-reports.yml` call below.
+#
+# The workflow prepares one report artifact, uploads the selected coverage
+# destinations in parallel, then publishes one final summary and comment. GitHub
+# coverage uses one upload per measured language; external providers receive the
+# merged repository report. Upload failures appear in the final report and fail
+# the reporting workflow. Other uploads continue so one provider cannot cancel
+# another. The matrix and file paths are derived automatically from the reports.
+#
+# ## Consumer workflow
+#
+# Define the actual checks once in a local reusable workflow, for example
+# `.github/workflows/ci-checks.yml`. Export GitHub's complete job results:
+#
+# ```yaml
+# name: CI checks
+# on:
+#   workflow_call:
+#     outputs:
+#       job-results:
+#         description: Every check result, supplied automatically by GitHub.
+#         value: ${{ toJSON(jobs) }}
+# permissions: {}
+# jobs:
+#   tests:
+#     uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@36be3d131d95b6a0987a8819b7846f52369b8aac # PR #624 (unreleased)
+#     permissions:
+#       actions: read
+#       contents: read
+#       packages: read
+#       security-events: write
+# ```
+#
+# The outer CI workflow calls the group, publishes its reports and checks both
+# outcomes. New jobs belong in `ci-checks.yml`; these dependencies stay unchanged:
+#
+# ```yaml
+# jobs:
+#   checks:
+#     uses: ./.github/workflows/ci-checks.yml
+#     permissions:
+#       actions: read
+#       contents: read
+#       packages: read
+#       security-events: write
+#   reports:
+#     needs: checks
+#     if: always()
+#     uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@a57403ecded4ed077dc24a6574953f7c46e69224 # PR #683 (unreleased)
+#     permissions:
+#       actions: read
+#       contents: read
+#       pull-requests: write
+#       security-events: write
+#       code-quality: write
+#       id-token: write
+#     with:
+#       job-results: ${{ needs.checks.outputs.job-results || toJSON(needs) }}
+#   complete:
+#     needs: [checks, reports]
+#     if: always()
+#     uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@a4afe51a04cd4fcb7189f0f6e91ec479649af06f # PR #683 (unreleased)
+#     permissions: {}
+#     with:
+#       job-results: ${{ toJSON(needs) }}
+# ```
+#
+# Set the required branch-protection check to the final completion workflow's
+# `Check jobs` job. GitHub prefixes this name with the caller's job names.
+# The gate validates every exported group result as well as publication. Intentional
+# skips use complete job paths, such as `allow-skipped: checks.docs`. Failed tests,
+# cancellations, invalid group outputs and unexpected skips fail the gate even if
+# reporting succeeds. Publication remains independent of the completion decision.
+#
+# Common's [checks](__checks.yml) and [outer CI workflow](__shared-ci.yml) also show
+# this pattern. Common additionally checks its native-report bridge and publication
+# integration test, which are part of its own reusable workflow validation.
+#
+# ## Destinations
+#
+# | Input                     | Default       | Supported values                                    |
+# | ------------------------- | ------------- | --------------------------------------------------- |
+# | `lint-reporters`          | `annotations` | `annotations`, `comment`, `code-scanning`           |
+# | `test-results-reporters`  | `annotations` | `annotations`, `comment`                            |
+# | `test-coverage-reporters` | `auto`        | `auto`, `github`, `codecov`, `coveralls`, `comment` |
+#
+# Select multiple values on separate lines. An empty string disables that
+# category's additional destinations. The consolidated overview remains available.
+# The final publication job writes the Actions summary and updates one PR comment
+# for the calling workflow, independently of the selected coverage provider.
+# Tests, lint and coverage have separate sections. Failed checks and incomplete
+# evidence stay visible; successful checks are collapsed. The Actions summary
+# includes all diagnostics. Selecting `comment` adds that category's diagnostics
+# or coverage measurements to the compact PR overview.
+# Read-only forks receive summaries and annotations; PR comments require write access.
+#
+# Coverage `auto` uses GitHub Code Quality when available and falls back to the
+# comment when no external provider is selected. With Codecov or Coveralls,
+# their coverage comment can stay enabled while Common reports tests and lint.
+# Select `comment` explicitly to include coverage alongside any provider.
+# Explicit `github` fails if native publication is unavailable.
+# Native uploads currently support JavaScript, TypeScript, Go, Python and PHP,
+# grouping all projects of each language in one upload. Native processing still
+# needs live Enterprise Cloud acceptance before an enterprise rollout.
+#
+# Codecov and Coveralls use their maintained upload actions and can be combined
+# with `comment`. To include coverage in Common's comment without duplication,
+# disable the provider's additional comment: set `comment: false` in `codecov.yml`
+# ([Codecov documentation](https://docs.codecov.com/docs/pull-request-comments)),
+# or turn off [Coveralls' Leave comments setting](https://docs.coveralls.io/app-notifications#pull-request-comments).
+# Common does not modify provider settings or delete their existing comments.
+# Codecov uses OIDC unless the optional `codecov-token` secret is supplied.
+# Service-side comparisons remain owned by the selected service. The overview
+# labels its values as merged producer measurements calculated by ReportGenerator;
+# external services may count partial lines differently.
+#
+# ## Multiple projects, runtimes and shards
+#
+# Give independent checks distinct names/projects/variants. Every runtime retains
+# its detailed test results; run lint and coverage once per project. The latest
+# attempt replaces the same check during a partial rerun. Reused successful jobs
+# retain their earlier results from the same run and commit.
+# Multiple executions of the same check in an attempt keep their detailed results
+# and share one summary row with a run count. The same artifact cannot be counted twice.
+#
+# The test runner owns shard merging and coverage thresholds. Prepare one final
+# coverage measurement after the native merge. ReportGenerator merges coverage
+# across projects; do not add percentages or invent a repository-wide average.
+#
+# Reports expire after seven days. Download the workflow artifacts for full native
+# evidence. The summary links to the originating workflow run.
+#
+# See the [preparation action](../../actions/quality/prepare-ci-reports/README.md)
+# for supported native formats and custom producers.
+name: Publish CI reports
+on:
+  workflow_call:
+    inputs:
+      job-results:
+        description: JSON needs context for producer status presentation.
+        type: string
+        required: true
+      lint-reporters:
+        description: Newline-separated `annotations`, `comment` and `code-scanning`. Comment adds diagnostics to the PR overview; empty disables additional destinations.
+        type: string
+        default: annotations
+      test-results-reporters:
+        description: Newline-separated `annotations` and `comment`. Comment adds diagnostics to the PR overview; empty disables additional destinations.
+        type: string
+        default: annotations
+      test-coverage-reporters:
+        description: Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto uses GitHub when available and falls back to the comment without an external provider. Comment explicitly includes coverage alongside any provider.
+        type: string
+        default: auto
+    secrets:
+      codecov-token:
+        description: Optional Codecov token; otherwise use OIDC.
+    outputs:
+      markdown:
+        description: Consolidated report summary, including coverage delivery failures.
+        value: ${{ jobs.publish.outputs.markdown }}
+      artifact-id:
+        description: Published summary and coverage artifact ID.
+        value: ${{ jobs.publish.outputs.artifact-id }}
+permissions: {}
+jobs:
+  prepare:
+    name: Prepare CI reports
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      security-events: write
+      code-quality: read
+    outputs:
+      artifact-id: ${{ steps.reports.outputs.artifact-id }}
+      coverage-matrix: ${{ steps.reports.outputs.coverage-matrix }}
+      upload-coverage: ${{ steps.reports.outputs.upload-coverage }}
+      summary-file: ${{ steps.reports.outputs.summary-file }}
+      comment-file: ${{ steps.reports.outputs.comment-file }}
+      comment: ${{ steps.reports.outputs.comment }}
+      header: ${{ steps.reports.outputs.header }}
+    steps:
+      - &checkout-source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - id: reports
+        uses: $/actions/quality/publish-ci-reports
+        with:
+          job-results: ${{ inputs.job-results }}
+          lint-reporters: ${{ inputs.lint-reporters }}
+          test-results-reporters: ${{ inputs.test-results-reporters }}
+          test-coverage-reporters: ${{ inputs.test-coverage-reporters }}
+
+  coverage:
+    name: Upload coverage (${{ matrix.label }})
+    needs: prepare
+    if: ${{ !cancelled() && needs.prepare.outputs.artifact-id != '' && needs.prepare.outputs.upload-coverage == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      code-quality: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.prepare.outputs.coverage-matrix) }}
+    steps:
+      - name: Check publication freshness
+        id: current
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          result-encoding: string
+          script: &publication-current |
+            const pullRequest = context.payload.pull_request;
+            if (!pullRequest) return true;
+            if (pullRequest.head.repo.full_name !== `${context.repo.owner}/${context.repo.repo}`) return false;
+            const [{data: current}, {data: run}] = await Promise.all([
+              github.rest.pulls.get({...context.repo, pull_number: pullRequest.number}),
+              github.rest.actions.getWorkflowRun({...context.repo, run_id: context.runId})
+            ]);
+            return current.state === 'open' && current.head.sha === pullRequest.head.sha &&
+              Number(run.run_attempt) === Number(process.env.GITHUB_RUN_ATTEMPT || 1);
+      - *checkout-source
+      - id: reports
+        uses: $/actions/download-artifact
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: ${{ runner.temp }}/ci-coverage
+          merge-multiple: "true"
+      - name: Upload GitHub coverage
+        if: steps.current.outputs.result == 'true' && matrix.provider == 'github'
+        uses: actions/upload-code-coverage@2b21a77928be8d5168c2b9581a67f2adbebacc52 # v1.4.4
+        with:
+          file: &coverage-file ${{ steps.reports.outputs.download-path }}/${{ matrix.file }}
+          language: ${{ matrix.language }}
+          label: ${{ matrix.label }}
+      - name: Upload Codecov coverage
+        if: steps.current.outputs.result == 'true' && matrix.provider == 'codecov'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        env:
+          CODECOV_TOKEN: ${{ secrets.codecov-token }}
+        with:
+          version: v11.3.2
+          files: *coverage-file
+          disable_search: true
+          fail_ci_if_error: true
+          use_oidc: ${{ env.CODECOV_TOKEN == '' }}
+          token: ${{ env.CODECOV_TOKEN }}
+      - name: Upload Coveralls coverage
+        if: steps.current.outputs.result == 'true' && matrix.provider == 'coveralls'
+        uses: coverallsapp/github-action@8d6379e14d29928660c4ba802d8e85393440b329 # v2.3.8
+        with:
+          coverage-reporter-version: v0.6.22
+          file: *coverage-file
+          format: cobertura
+          allow-empty: false
+          fail-on-error: true
+      - name: Clean coverage workspace
+        if: &downloaded-reports ${{ always() && steps.reports.outputs.download-path != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPORT_DIRECTORY: ${{ steps.reports.outputs.download-path }}
+        with:
+          script: await io.rmRF(process.env.REPORT_DIRECTORY);
+
+  publish:
+    name: Publish CI summary and comment
+    needs: [prepare, coverage]
+    if: ${{ !cancelled() && needs.prepare.outputs.artifact-id != '' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    concurrency:
+      group: ci-reports-${{ github.repository }}-${{ github.workflow_ref }}-${{ github.event.pull_request.number || github.ref }}
+      cancel-in-progress: false
+    outputs:
+      markdown: ${{ steps.summary.outputs.markdown }}
+      artifact-id: ${{ steps.upload.outputs.artifact-id }}
+    steps:
+      - id: reports
+        uses: $/actions/download-artifact
+        with:
+          artifact-ids: ${{ needs.prepare.outputs.artifact-id }}
+          path: ${{ runner.temp }}/ci-publication
+          merge-multiple: "true"
+      - name: Publish final summary
+        id: summary
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          SUMMARY_FILE: ${{ steps.reports.outputs.download-path }}/${{ needs.prepare.outputs.summary-file }}
+          COMMENT_FILE: &comment-file ${{ steps.reports.outputs.download-path }}/${{ needs.prepare.outputs.comment-file }}
+          PREPARATION_RESULT: ${{ needs.prepare.result }}
+          COVERAGE_RESULT: ${{ needs.coverage.result }}
+        with:
+          script: |
+            const fs = require('node:fs');
+            const failures = [];
+            if (process.env.PREPARATION_RESULT === 'failure') failures.push('Report preparation failed.');
+            if (process.env.COVERAGE_RESULT === 'failure') failures.push('One or more coverage uploads failed.');
+            const runUrl = `${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId}`;
+            const notice = failures.length ? `> [!WARNING]\n> **Publication needs attention.** ${failures.join(' ')} [Inspect the reporting jobs](${runUrl}).\n\n` : '';
+            for (const file of [process.env.SUMMARY_FILE, process.env.COMMENT_FILE]) {
+              if (!fs.statSync(file, {throwIfNoEntry:false})?.isFile()) continue;
+              if (notice) fs.writeFileSync(file, notice + fs.readFileSync(file, 'utf8'));
+            }
+            const markdown = fs.readFileSync(process.env.SUMMARY_FILE, 'utf8');
+            await core.summary.addRaw(markdown).write();
+            core.setOutput('markdown', markdown);
+            if (failures.length) core.setFailed(failures.join(' '));
+      - name: Check comment freshness
+        id: current
+        if: ${{ !cancelled() && needs.prepare.outputs.comment == 'true' && needs.prepare.outputs.comment-file != '' }}
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          result-encoding: string
+          script: *publication-current
+      - name: Update the workflow's PR comment
+        id: comment
+        if: ${{ !cancelled() && steps.current.outputs.result == 'true' }}
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        with:
+          header: ${{ needs.prepare.outputs.header }}
+          path: *comment-file
+      - id: upload
+        if: ${{ !cancelled() && steps.summary.outputs.markdown != '' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ci-summary-${{ github.run_attempt }}
+          path: ${{ steps.reports.outputs.download-path }}
+          if-no-files-found: error
+          retention-days: 7
+      - name: Clean publication workspace
+        if: *downloaded-reports
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          REPORT_DIRECTORY: ${{ steps.reports.outputs.download-path }}
+          COMMENT_OUTCOME: ${{ steps.comment.outcome }}
+        with:
+          script: |
+            await io.rmRF(process.env.REPORT_DIRECTORY);
+            if (process.env.COMMENT_OUTCOME === 'failure') await core.summary.addRaw('\nPR comment delivery failed. See the publication step.\n').write();

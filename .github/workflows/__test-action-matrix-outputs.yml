@@ -50,13 +50,18 @@ jobs:
               return;
             }
 
-  tests-2:
-    name: Arrange - Set empty output
+  other-outputs:
+    name: Arrange - Set ${{ matrix.output.name }} output
     strategy:
       matrix:
         os:
           - ubuntu-latest
           - windows-latest
+        output:
+          - name: empty
+            value: ""
+          - name: third
+            value: '{ "test": "test content 3" }'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -65,30 +70,11 @@ jobs:
 
       - uses: $/actions/set-matrix-output
         with:
-          value: ""
-          artifact-name: "test-matrix-outputs-${{ matrix.os }}"
-
-  tests-3:
-    name: Arrange - Set third output
-    strategy:
-      matrix:
-        os:
-          - ubuntu-latest
-          - windows-latest
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-
-      - uses: $/actions/set-matrix-output
-        with:
-          value: |
-            { "test": "test content 3" }
+          value: ${{ matrix.output.value }}
           artifact-name: "test-matrix-outputs-${{ matrix.os }}"
 
   assert:
-    needs: [tests-1, tests-2, tests-3]
+    needs: [tests-1, other-outputs]
     name: Assert - Check outputs
     strategy:
       matrix:

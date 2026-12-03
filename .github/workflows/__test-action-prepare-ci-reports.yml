@@ -1,0 +1,23 @@
+name: Internal - Tests for prepare-ci-reports action
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  continuous-integration:
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    name: Test prepare-ci-reports
+    permissions:
+      contents: read
+      id-token: write
+      packages: read
+      pull-requests: write
+      security-events: write
+    with:
+      working-directory: actions/quality/prepare-ci-reports
+      build: ""
+      lint: ""
+      code-ql: ""
+      dependency-review: false
+      # FIXME: Remove legacy publication options after Node.js #624 is released.
+      # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+      test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'

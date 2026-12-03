@@ -20,24 +20,9 @@ Use commitlint's standard configuration formats, such as `.commitlintrc.json`,
 Keep one configuration source. Extend a preset and override only the rules that
 need different behavior. See the [commitlint configuration reference](https://commitlint.js.org/reference/configuration.html).
 
-For repositories using Dependabot, this configuration keeps conventional types
-and required subjects blocking while reporting casing and line lengths as warnings:
-
-```json
-{
-  "extends": ["@commitlint/config-conventional"],
-  "rules": {
-    "subject-case": [
-      1,
-      "never",
-      ["sentence-case", "start-case", "pascal-case", "upper-case"]
-    ],
-    "header-max-length": [1, "always", 100],
-    "body-max-line-length": [1, "always", 100],
-    "footer-max-line-length": [1, "always", 100]
-  }
-}
-```
+For repositories using Dependabot, see this repository's
+[commitlint configuration](../../.commitlintrc.json). It keeps conventional types
+and required subjects blocking while reporting casing and line lengths as warnings.
 
 These overrides belong to the repository. The image and title workflow do not
 change their severity. A repository can choose stricter rules.

@@ -1,0 +1,53 @@
+# JavaScript source tests run in __test-action-publish-ci-reports.yml.
+# This integration test checks the actual outer workflow's published artifact.
+name: Internal - Tests for CI reports workflow
+on:
+  workflow_call:
+    inputs:
+      artifact-id:
+        description: Collection produced by the single outer reporting workflow.
+        type: string
+        required: true
+      markdown:
+        description: Final completion summary.
+        type: string
+        required: true
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - uses: $/actions/download-artifact
+        with:
+          artifact-ids: ${{ inputs.artifact-id }}
+          path: ${{ runner.temp }}/ci-report-verification
+          merge-multiple: "true"
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        env:
+          MARKDOWN: ${{ inputs.markdown }}
+        with:
+          script: |
+            const assert = require('node:assert/strict');
+            const fs = require('node:fs');
+            const directory = process.env.RUNNER_TEMP + '/ci-report-verification';
+            try {
+              const body = fs.readFileSync(directory + '/summary.md', 'utf8');
+              assert.equal(body, process.env.MARKDOWN);
+              assert.match(body, /Node.js action checks/);
+              assert.match(body, /^## CI report\n/);
+              for (const section of ['Tests', 'Lint', 'Test coverage']) assert.ok(body.includes(`### ${section}\n`));
+              assert.match(body, /<summary>Workflow jobs<\/summary>/);
+              const coverage = JSON.parse(fs.readFileSync(directory + '/coverage/Summary.json', 'utf8')).summary;
+              assert.ok(coverage.coverablelines > 0, 'Merged coverage must retain the producers source lines');
+              assert.ok(coverage.coveredlines > 0);
+              // These independently measured files share the same basename.
+              const cobertura = fs.readFileSync(directory + '/coverage/Cobertura.xml', 'utf8');
+              for (const file of ['actions/download-artifact/src/index.js', 'actions/create-and-merge-pull-request/src/index.js', 'actions/quality/lint-pull-request-title/src/index.js', 'actions/quality/prepare-ci-reports/src/PrepareReports.js', 'actions/quality/publish-ci-reports/src/CollectReports.js', 'actions/quality/discard-report-fixtures/src/index.js']) {
+                assert.ok(cobertura.includes(`filename="./${file}"`), `Merged coverage lost ${file}`);
+              }
+              assert.equal((body.match(/<details>/g) || []).length, (body.match(/<\/details>/g) || []).length);
+            } finally {
+              await io.rmRF(directory);
+            }

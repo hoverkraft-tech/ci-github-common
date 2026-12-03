@@ -1,0 +1,60 @@
+{
+	"startTime": 1,
+	"testResults": [
+		{
+			"name": "source.js",
+			"startTime": 1,
+			"endTime": 2,
+			"assertionResults": [
+				{
+					"title": "answer",
+					"fullName": "answer",
+					"ancestorTitles": [],
+					"status": "passed",
+					"duration": 1,
+					"failureMessages": []
+				},
+				{
+					"title": "broken",
+					"fullName": "broken",
+					"ancestorTitles": [],
+					"status": "failed",
+					"duration": 1,
+					"failureMessages": ["expected failure"]
+				},
+				{
+					"title": "skipped",
+					"fullName": "skipped",
+					"ancestorTitles": [],
+					"status": "skipped",
+					"duration": 0,
+					"failureMessages": []
+				}
+			]
+		}
+	],
+	"coverageMap": {
+		"source.js": {
+			"path": "source.js",
+			"statementMap": {
+				"0": {
+					"start": {
+						"line": 1,
+						"column": 0
+					},
+					"end": {
+						"line": 1,
+						"column": 24
+					}
+				}
+			},
+			"fnMap": {},
+			"branchMap": {},
+			"s": {
+				"0": 1
+			},
+			"f": {},
+			"b": {}
+		}
+	}
+}

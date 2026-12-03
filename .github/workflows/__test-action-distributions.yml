@@ -1,15 +1,13 @@
 name: Internal - Tests for action-distributions action
-
 on:
   workflow_call:
-
 permissions:
   contents: read
   pull-requests: read
-
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@191d7230d57982bfc11d57f68b005f386a6d7fbf # 3.1.1
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+    name: Test action-distributions
     permissions:
       contents: read
       id-token: write
@@ -20,9 +18,11 @@ jobs:
       working-directory: actions/action-distributions
       build: ""
       lint: ""
-      code-ql: '{"languages":"typescript","config-file":".github/codeql/config.yml"}'
-      test: '{"comment":false,"report-group":"test-action-distributions"}'
-
+      code-ql: ""
+      dependency-review: false
+      # FIXME: Remove legacy publication options after Node.js #624 is released.
+      # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+      test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'
   integration-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -31,6 +31,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - name: Exercise public action on an unrelated package
         id: prepare-build
         uses: $/actions/action-distributions

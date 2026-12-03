@@ -1,0 +1,29 @@
+{
+	"name": "discard-report-fixtures",
+	"version": "1.0.0",
+	"private": true,
+	"type": "module",
+	"description": "Validate and remove negative reporting fixtures from the current run",
+	"scripts": {
+		"test": "node --test \"src/**/*.test.js\"",
+		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js --out dist --target es2022 --no-cache --minify --license licenses.txt",
+		"check:dist": "npm run build && git diff --exit-code -- dist && test -z \"$(git ls-files --others --exclude-standard -- dist)\"",
+		"test:distribution": "node --test \"src/**/*.test.js\"",
+		"test:ci": "node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" \"src/**/*.test.js\"",
+		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
+	},
+	"engines": {
+		"node": ">=24.0.0"
+	},
+	"dependencies": {
+		"@actions/artifact": "6.3.1",
+		"p-retry": "9.0.0"
+	},
+	"devDependencies": {
+		"@vercel/ncc": "0.45.0"
+	},
+	"overrides": {
+		"glob": "14.0.6"
+	},
+	"license": "MIT"
+}
