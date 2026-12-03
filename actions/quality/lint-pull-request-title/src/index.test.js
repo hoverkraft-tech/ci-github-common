@@ -5,15 +5,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mock, test } from "node:test";
 import { fileURLToPath } from "node:url";
-import lint from "@commitlint/lint";
-import load from "@commitlint/load";
 import { run } from "./index.js";
 
 const conventionalPreset = fileURLToPath(
 	import.meta.resolve("@commitlint/config-conventional"),
-);
-const sharedPreset = fileURLToPath(
-	import.meta.resolve("@hoverkraft/commitlint-config"),
 );
 
 function workspace(t) {
@@ -95,12 +90,18 @@ for (const filename of [".commitlintrc.json", "package.json"]) {
 	});
 }
 
-test("shared policy warns equally for contributor and bot titles", async (t) => {
+test("repository warnings apply equally to contributors and bots", async (t) => {
 	// Arrange
 	const cwd = workspace(t);
 	writeFileSync(
 		join(cwd, ".commitlintrc.json"),
-		JSON.stringify({ extends: [sharedPreset] }),
+		JSON.stringify({
+			extends: [conventionalPreset],
+			rules: {
+				"subject-case": [1, "never", ["sentence-case"]],
+				"header-max-length": [1, "always", 100],
+			},
+		}),
 	);
 	for (const actor of ["contributor", "dependabot[bot]", "renovate[bot]"]) {
 		const core = reporter();
@@ -130,8 +131,8 @@ test("repository errors still fail when other rules only warn", async (t) => {
 	writeFileSync(
 		join(cwd, ".commitlintrc.json"),
 		JSON.stringify({
-			extends: [sharedPreset],
-			rules: { "header-max-length": [2, "always", 100] },
+			extends: [conventionalPreset],
+			rules: { "subject-case": [1, "never", ["sentence-case"]] },
 		}),
 	);
 	const core = reporter();
@@ -140,38 +141,15 @@ test("repository errors still fail when other rules only warn", async (t) => {
 	await run({
 		core,
 		context: {
-			payload: {
-				pull_request: {
-					title: "build(deps): Bump a dependency ".padEnd(101, "x"),
-				},
-			},
+			payload: { pull_request: { title: "unknown: Update a dependency" } },
 		},
 		cwd,
 	});
 
 	// Assert
 	assert.equal(core.setFailed.mock.callCount(), 1);
-	assert.match(core.info.mock.calls[0].arguments[0], /header-max-length/);
+	assert.match(core.info.mock.calls[0].arguments[0], /type-enum/);
 	assert.equal(core.warning.mock.callCount(), 1);
-});
-
-test("shared preset reports long commit bodies and footers without hiding errors", async (t) => {
-	const cwd = workspace(t);
-	const config = await load({ extends: [sharedPreset] }, { cwd });
-	const result = await lint(
-		`unknown: update dependencies\n\n${"dependency details ".repeat(10)}\n\nBREAKING CHANGE: ${"migration details ".repeat(10)}`,
-		config.rules,
-		{ parserOpts: config.parserPreset?.parserOpts, defaultIgnores: false },
-	);
-	assert.equal(result.valid, false);
-	assert.deepEqual(
-		result.errors.map(({ name }) => name),
-		["type-enum"],
-	);
-	assert.deepEqual(result.warnings.map(({ name }) => name).sort(), [
-		"body-max-line-length",
-		"footer-max-line-length",
-	]);
 });
 
 test("loads relative presets and repository plugins from a JavaScript config", async (t) => {
@@ -260,7 +238,8 @@ test("resolves the bundled preset without installing repository dependencies", (
 	writeFileSync(
 		join(cwd, ".commitlintrc.json"),
 		JSON.stringify({
-			extends: ["@hoverkraft/commitlint-config"],
+			extends: ["@commitlint/config-conventional"],
+			rules: { "subject-case": [1, "never", ["sentence-case"]] },
 		}),
 	);
 

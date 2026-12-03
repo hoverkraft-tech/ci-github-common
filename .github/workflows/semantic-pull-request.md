@@ -32,7 +32,7 @@ Validate pull request titles with the same commitlint policy as the shared linte
 
 The lint-pull-request-title action runs on Node.js and reads the repository's root commitlint config.
 It falls back to `@commitlint/config-conventional` when no rules are configured.
-Repositories can extend the bundled `@hoverkraft/commitlint-config` to use the shared Hoverkraft policy.
+Repositories can extend `@hoverkraft/commitlint-config` to use the shared Hoverkraft policy.
 If the root package.json declares that preset, install the repository's locked dependencies
 with lifecycle scripts disabled so title and commit checks use the same preset version.
 Contributor and bot titles use the same repository rules; warnings produce annotations.
