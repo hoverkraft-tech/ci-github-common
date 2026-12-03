@@ -20,7 +20,7 @@ export async function run({
 		config = await load(
 			{
 				extends: [
-					fileURLToPath(import.meta.resolve("@commitlint/config-conventional")),
+					fileURLToPath(import.meta.resolve("@hoverkraft/commitlint-config")),
 				],
 			},
 			{ cwd },

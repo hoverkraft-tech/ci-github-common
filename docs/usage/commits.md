@@ -20,16 +20,9 @@ Use commitlint's standard configuration formats, such as `.commitlintrc.json`,
 Keep one configuration source. Extend a preset and override only the rules that
 need different behavior. See the [commitlint configuration reference](https://commitlint.js.org/reference/configuration.html).
 
-Use the versioned
-[`@hoverkraft/commitlint-config` preset](https://github.com/hoverkraft-tech/commitlint-config)
-to share the policy across repositories. Once a version has been published, install
-it at the repository root and commit the manifest and lockfile:
-
-```bash
-npm install --save-dev --save-exact @commitlint/cli @hoverkraft/commitlint-config
-```
-
-Configure the repository to extend it:
+The [title action](../../actions/quality/lint-pull-request-title/README.md) bundles
+[`@hoverkraft/commitlint-config`](https://github.com/hoverkraft-tech/commitlint-config)
+and uses it when no rules are configured. A repository can also extend it explicitly:
 
 ```json
 {
@@ -37,37 +30,16 @@ Configure the repository to extend it:
 }
 ```
 
-The preset extends the conventional configuration, keeping type, subject and
-whitespace errors blocking while reporting subject casing and line lengths as
-warnings. These warnings apply equally to people and bots. A repository can choose
-stricter rules, which can still reject generated Dependabot messages. The image
-and title workflow do not silently override repository severities.
-
-The dedicated repository owns policy tests, package versioning and npm publication.
-See its [usage guide](https://github.com/hoverkraft-tech/commitlint-config/blob/main/docs/usage/commits.md)
-for the policy and its [release guide](https://github.com/hoverkraft-tech/commitlint-config/blob/main/docs/development/releasing.md)
-for publication prerequisites.
-
-The Super-Linter image supplies the conventional preset as a fallback when no
-configuration is found. The title action follows commitlint's `--default-config`
-behavior: it uses the conventional preset when configuration resolves to no rules.
+The shared preset keeps conventional types, required subjects and whitespace rules
+blocking. Subject casing and line lengths produce warnings for all authors.
+Repository overrides take precedence, including stricter severity settings.
 Invalid configuration and missing presets fail validation.
 
+The Super-Linter image supplies `@commitlint/config-conventional` as
+its fallback. See this repository's [configuration](../../.commitlintrc.json) for
+matching warning severities. Additional presets must be available to the image.
+
 ## Local and CI validation
-
-Both reusable workflows detect `@hoverkraft/commitlint-config` in the root
-`package.json` dependencies or devDependencies. They install the repository's
-locked root dependencies with lifecycle scripts disabled before validating
-commits or titles. This installs the full root dependency set; installation
-failures stop the check. The installed preset version takes precedence over
-globally available configuration.
-
-Before local linting, run `npm ci --ignore-scripts` at the repository root. The
-shared Super-Linter image supplies the conventional preset only. Repositories
-using another application language still need a root tooling manifest and lockfile,
-or a custom lint image that includes the pinned preset.
-This repository's `make setup` and `make lint` install the root tooling dependencies
-with lifecycle scripts disabled.
 
 Call both shared workflows and keep their versions aligned. Grant `contents: read`
 to the semantic workflow job so it can check out the repository configuration.
@@ -77,9 +49,11 @@ changes in that PR take effect after merging. No secrets are required.
 
 The standalone [lint-pull-request-title action](../../actions/quality/lint-pull-request-title/README.md)
 requires a checkout when called directly. It owns its locked dependencies and
-installs them with lifecycle scripts disabled. The bundled conventional preset is
-available without installing the repository's dependencies. Install any additional
-presets or plugins before calling the action. Relative presets resolve from the
+installs them with lifecycle scripts disabled. The bundled shared and conventional
+presets are available without a root npm manifest or repository dependency installation.
+The action release pins their versions. Locally installed presets take precedence;
+install dependencies first when the repository's lockfile must select the version.
+Install additional presets or plugins before calling the action. Relative presets resolve from the
 repository configuration. Repository rules, parser settings, plugins and ignore
 settings are respected. Git-generated messages are not exempt as PR titles unless
 the repository explicitly configures that behavior. Warnings appear as GitHub
@@ -90,7 +64,8 @@ Use the same Super-Linter image version in local linting and CI. Run the reposit
 warnings in Super-Linter, and leave `ENABLE_COMMITLINT_STRICT_MODE` disabled if warnings
 should remain nonblocking. Node.js projects with a local `commit-msg` hook need
 `@commitlint/cli` and their configured presets installed; let the hook discover the
-same root configuration.
+same root configuration. Follow the [preset usage guide](https://github.com/hoverkraft-tech/commitlint-config/blob/main/docs/usage/commits.md)
+for local installation.
 
 Merge settings must preserve a validated conventional message. If squash merging
 is enabled, use the validated PR title for the resulting commit. A passing title
@@ -112,10 +87,10 @@ or commit-body lines may exceed the preset's length limits. Configure the desire
 severity in the repository's commitlint rules. Updating the Dependabot configuration
 does not rewrite existing commits.
 
-`prefix: build` also applies to development dependencies unless `prefix-development`
-overrides it. `include: scope` adds `deps` or `deps-dev`. Keep group names concise
-because they appear in titles. Dependabot requires its configuration in each
-repository's `.github` directory and has no documented remote `extends` mechanism;
-the shared npm preset configures commitlint, not Dependabot.
+Nx workspaces keep `@commitlint/config-nx-scopes` after the shared preset in
+`extends`. Install workspace dependencies before calling the title action so Nx
+can discover project scopes. For these repositories, omit Dependabot's
+`include: scope`: its `deps` and `deps-dev` scopes are not Nx project names.
+An unscoped `build:` update remains valid without weakening scope validation.
 
 For Renovate, enable semantic commits and use `build` as `semanticCommitType`.

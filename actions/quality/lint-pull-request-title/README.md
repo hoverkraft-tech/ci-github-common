@@ -14,7 +14,7 @@
 ## Overview
 
 Validate the event's pull request title using the checked-out repository's commitlint config.
-Fall back to `@commitlint/config-conventional` when no rules are configured.
+Fall back to the bundled `@hoverkraft/commitlint-config` when no rules are configured.
 The same repository rules apply to people and bots; warnings produce annotations.
 Requires a pull request event and a repository checkout.
 Dependencies are installed from the action's lockfile with lifecycle scripts disabled.

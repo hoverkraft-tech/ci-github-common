@@ -38,8 +38,6 @@ Executes:
 Commitlint is disabled by default for scheduled and manual runs, and for pushes
 with no commits (such as creating a tag on an existing commit).
 Explicit `linter-env` validator settings take precedence.
-If the root package.json declares @hoverkraft/commitlint-config, install the
-repository's locked dependencies with lifecycle scripts disabled before linting.
 
 Include this workflow job in the outer publish-ci-reports workflow dependencies.
 Its report definition identifies the native Super-Linter summary automatically,
