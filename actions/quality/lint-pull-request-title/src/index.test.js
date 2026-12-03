@@ -10,6 +10,9 @@ import { run } from "./index.js";
 const conventionalPreset = fileURLToPath(
 	import.meta.resolve("@commitlint/config-conventional"),
 );
+const sharedPreset = fileURLToPath(
+	import.meta.resolve("@hoverkraft/commitlint-config"),
+);
 
 function workspace(t) {
 	const directory = mkdtempSync(join(tmpdir(), "title-policy-"));
@@ -25,16 +28,11 @@ const cases = [
 	["feature", "feat: add a shared validator", true],
 	["breaking change", "feat(api)!: require a release tag", true],
 	["dependency update", "build(deps): bump a dependency", true],
-	[
-		"uppercase subject",
-		"build(deps): Bump a dependency",
-		false,
-		"subject-case",
-	],
+	["uppercase subject", "build(deps): Bump a dependency", true, "subject-case"],
 	["unknown type", "unknown: add a validator", false, "type-enum"],
 	["missing subject", "fix:", false, "subject-empty"],
 	["trailing period", "fix: add a validator.", false, "subject-full-stop"],
-	["long header", "fix: ".padEnd(101, "x"), false, "header-max-length"],
+	["long header", "fix: ".padEnd(101, "x"), true, "header-max-length"],
 	["generated merge", "Merge pull request #1 from example/branch", false],
 	["generated revert", 'Revert "feat: add a validator"', false],
 	["version", "v1.2.3", false],
@@ -43,7 +41,7 @@ const cases = [
 ];
 
 for (const [name, title, valid, rule] of cases) {
-	test(`conventional fallback: ${name}`, async (t) => {
+	test(`shared policy fallback: ${name}`, async (t) => {
 		// Arrange
 		const cwd = workspace(t);
 		const core = reporter();
@@ -56,6 +54,7 @@ for (const [name, title, valid, rule] of cases) {
 		assert.equal(core.setFailed.mock.callCount(), valid ? 0 : 1);
 		if (rule) {
 			assert.ok(core.info.mock.calls[0].arguments[0].includes(rule));
+			assert.equal(core.warning.mock.callCount(), valid ? 1 : 0);
 		}
 	});
 }
@@ -96,11 +95,7 @@ test("repository warnings apply equally to contributors and bots", async (t) => 
 	writeFileSync(
 		join(cwd, ".commitlintrc.json"),
 		JSON.stringify({
-			extends: [conventionalPreset],
-			rules: {
-				"subject-case": [1, "never", ["sentence-case"]],
-				"header-max-length": [1, "always", 100],
-			},
+			extends: [sharedPreset],
 		}),
 	);
 	for (const actor of ["contributor", "dependabot[bot]", "renovate[bot]"]) {
@@ -150,6 +145,28 @@ test("repository errors still fail when other rules only warn", async (t) => {
 	assert.equal(core.setFailed.mock.callCount(), 1);
 	assert.match(core.info.mock.calls[0].arguments[0], /type-enum/);
 	assert.equal(core.warning.mock.callCount(), 1);
+});
+
+test("repository severity overrides remain blocking", async (t) => {
+	const cwd = workspace(t);
+	writeFileSync(
+		join(cwd, ".commitlintrc.json"),
+		JSON.stringify({
+			extends: [sharedPreset],
+			rules: { "subject-case": [2, "never", ["sentence-case"]] },
+		}),
+	);
+	const core = reporter();
+	await run({
+		core,
+		context: {
+			payload: { pull_request: { title: "build(deps): Bump a dependency" } },
+		},
+		cwd,
+	});
+	assert.equal(core.setFailed.mock.callCount(), 1);
+	assert.match(core.info.mock.calls[0].arguments[0], /subject-case/);
+	assert.equal(core.warning.mock.callCount(), 0);
 });
 
 test("loads relative presets and repository plugins from a JavaScript config", async (t) => {
@@ -238,8 +255,7 @@ test("resolves the bundled preset without installing repository dependencies", (
 	writeFileSync(
 		join(cwd, ".commitlintrc.json"),
 		JSON.stringify({
-			extends: ["@commitlint/config-conventional"],
-			rules: { "subject-case": [1, "never", ["sentence-case"]] },
+			extends: ["@hoverkraft/commitlint-config"],
 		}),
 	);
 

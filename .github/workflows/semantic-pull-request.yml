@@ -1,10 +1,7 @@
-# Validate pull request titles with the same commitlint policy as the shared linter.
+# Validate pull request titles with the repository's commitlint policy.
 #
 # The lint-pull-request-title action runs on Node.js and reads the repository's root commitlint config.
-# It falls back to `@commitlint/config-conventional` when no rules are configured.
-# Repositories can extend `@hoverkraft/commitlint-config` to use the shared Hoverkraft policy.
-# If the root package.json declares that preset, install the repository's locked dependencies
-# with lifecycle scripts disabled so title and commit checks use the same preset version.
+# It falls back to the bundled `@hoverkraft/commitlint-config` when no rules are configured.
 # Contributor and bot titles use the same repository rules; warnings produce annotations.
 # The action owns its dependencies and installs them from its lockfile with lifecycle scripts disabled.
 # Git-generated messages are not exempt by default; repository ignore settings take precedence.
@@ -48,25 +45,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Detect shared commitlint preset
-        id: commitlint-preset
-        if: hashFiles('package.json') != ''
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            const fs = require('node:fs');
-            const path = require('node:path');
-            const manifest = JSON.parse(fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, 'package.json'), 'utf8'));
-            const preset = '@hoverkraft/commitlint-config';
-            core.setOutput('install', Boolean(manifest.dependencies?.[preset] || manifest.devDependencies?.[preset]));
-
-      - name: Install repository commitlint dependencies
-        if: steps.commitlint-preset.outputs.install == 'true'
-        uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@191d7230d57982bfc11d57f68b005f386a6d7fbf # 3.1.1
-        with:
-          working-directory: .
-          ignore-scripts: "true"
 
       - name: Validate title
         uses: $/actions/quality/lint-pull-request-title
