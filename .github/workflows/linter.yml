@@ -8,6 +8,8 @@
 # Commitlint is disabled by default for scheduled and manual runs, and for pushes
 # with no commits (such as creating a tag on an existing commit).
 # Explicit `linter-env` validator settings take precedence.
+# If the root package.json declares @hoverkraft/commitlint-config, install the
+# repository's locked dependencies with lifecycle scripts disabled before linting.
 #
 # Include this workflow job in the outer publish-ci-reports workflow dependencies.
 # Its report definition identifies the native Super-Linter summary automatically,
@@ -95,6 +97,25 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+
+      - name: Detect shared commitlint preset
+        id: commitlint-preset
+        if: hashFiles('package.json') != ''
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const fs = require('node:fs');
+            const path = require('node:path');
+            const manifest = JSON.parse(fs.readFileSync(path.join(process.env.GITHUB_WORKSPACE, 'package.json'), 'utf8'));
+            const preset = '@hoverkraft/commitlint-config';
+            core.setOutput('install', Boolean(manifest.dependencies?.[preset] || manifest.devDependencies?.[preset]));
+
+      - name: Install repository commitlint dependencies
+        if: steps.commitlint-preset.outputs.install == 'true'
+        uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@191d7230d57982bfc11d57f68b005f386a6d7fbf # 3.1.1
+        with:
+          working-directory: .
+          ignore-scripts: "true"
 
       - name: Configure Super-Linter environment
         id: configure

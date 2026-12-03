@@ -17,7 +17,7 @@ lint-fix: ## Execute linting and fix
 		-e FIX_BIOME_FORMAT=true \
 	)
 
-setup: ## Install npm dependencies for all package.json files under actions/
+setup: ## Install npm dependencies for actions and shared packages
 	@echo "Installing npm dependencies for all packages..."
 	$(call run_npm_for_packages,install)
 
@@ -30,7 +30,7 @@ npm-audit-fix: ## Execute npm audit fix
 
 test: ## Execute tests
 	@echo "Running tests for all packages..."
-	$(call run_npm_for_packages,test)
+	$(call run_npm_for_packages,test,actions)
 
 ci: ## Execute CI tasks
 	$(MAKE) setup
@@ -56,7 +56,7 @@ endef
 define run_npm_for_packages
 	@set -uo pipefail; \
 	overall_status=0; \
-	packages="$$(find actions -type f -name package.json -not -path '*/node_modules/*' -not -path '*/dist/*' -print | sort)"; \
+	packages="$$(find $(if $(2),$(2),actions packages) -type f -name package.json -not -path '*/node_modules/*' -not -path '*/dist/*' -print | sort)"; \
 	for pkg in $$packages; do \
 		pkg_dir="$$(dirname "$$pkg")"; \
 		echo "---"; \

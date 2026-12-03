@@ -2,6 +2,7 @@ name: Lint pull request title
 description: |
   Validate the event's pull request title using the checked-out repository's commitlint config.
   Fall back to `@commitlint/config-conventional` when no rules are configured.
+  Bundle `@hoverkraft/commitlint-config` for repositories that extend the shared Hoverkraft policy.
   The same repository rules apply to people and bots; warnings produce annotations.
   Requires a pull request event and a repository checkout.
   Dependencies are installed from the action's lockfile with lifecycle scripts disabled.

@@ -43,6 +43,7 @@ updates:
     open-pull-requests-limit: 20
     directories:
       - "/actions/**/*"
+      - "/packages/**/*"
     schedule:
       interval: weekly
       day: friday
