@@ -50,7 +50,7 @@ on:
 permissions: {}
 jobs:
   stale:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/stale.yml@fb44045f079aaed5e7efe21138194a32c9b19025 # 4.3.4
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/stale.yml@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
     permissions:
       issues: write
       pull-requests: write
