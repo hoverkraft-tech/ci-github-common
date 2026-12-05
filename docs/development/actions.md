@@ -51,16 +51,13 @@ it refuses deletion of successful evidence and uses GitHub's artifact SDK.
 
 ## Action test workflows
 
-Each JavaScript action's dedicated test workflow calls the
+The native GitHub matrix in [`__checks.yml`](../../.github/workflows/__checks.yml)
+lists action package directories and calls
 [Node.js `continuous-integration.yml`](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.yml)
-workflow directly. It owns setup, dependency installation and package tests.
-Its test action validates native JUnit and LCOV reports and uploads the report
-artifact in the test job, including after a test failure. Each command receives
-a fresh `CI_REPORTS_DIR`; `CI_TEST_COVERAGE` selects coverage collection.
-Keep action integration tests as separate jobs in the dedicated workflow.
-CodeQL and dependency review run once for the repository through the same
-Node.js workflow, with build, lint and tests disabled for that call.
-See [download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
+for each. Add new packages to that list. Package scripts define build, lint and
+test behavior; the workflow handles installation and reporting. CodeQL and
+dependency review run on the first matrix entry, once for the repository.
+Keep actual action integration scenarios in their dedicated workflows.
 
 The Node test preset collects source coverage once and supplies native reporters.
 Callers preserve package-specific test selection and coverage scope through native

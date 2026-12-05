@@ -30,7 +30,7 @@ absolute `ACTION_ENTRYPOINT` path supplied by this action instead of source.
 Dependencies needed by the tests may be installed in the package; the copied
 bundle has no adjacent node_modules. Temporary files are removed even on failure.
 Node.js [continuous integration](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.md)
-discovers packages, installs dependencies and verifies checked-in distributions.
+installs dependencies and verifies checked-in distributions for the selected package.
 
 <!-- overview:end -->
 <!-- usage:start -->

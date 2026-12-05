@@ -8,8 +8,21 @@ on:
 permissions: {}
 jobs:
   continuous-integration:
-    name: Action package CI
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@aa6ffd4076e98981c049e0774afec68d275787c2 # PR #624 (unreleased)
+    name: CI (${{ matrix.directory }})
+    strategy:
+      fail-fast: false
+      matrix:
+        directory:
+          - actions/action-distributions
+          - actions/create-and-merge-pull-request
+          - actions/download-artifact
+          - actions/need-fix-to-issue
+          - actions/quality/discard-report-fixtures
+          - actions/quality/lint-pull-request-title
+          - actions/quality/prepare-ci-reports
+          - actions/quality/publish-ci-reports
+          - actions/quality/test-action-distribution
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@1ca39658072b3e4c40c71fb39c957118b7b73077 # PR #624 (unreleased)
     permissions: &nodejs-ci-permissions
       actions: read
       contents: read
@@ -17,7 +30,10 @@ jobs:
       pull-requests: read
       security-events: write
     with:
-      code-ql: '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}'
+      working-directory: ${{ matrix.directory }}
+      code-ql: ${{ strategy.job-index == 0 && '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}' || '' }}
+      dependency-review: ${{ strategy.job-index == 0 }}
+
   test-action-distribution-maintenance:
     name: Test distribution maintenance
     permissions: *nodejs-ci-permissions
