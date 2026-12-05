@@ -35,7 +35,7 @@ jobs:
             try {
               const body = fs.readFileSync(directory + '/summary.md', 'utf8');
               assert.equal(body, process.env.MARKDOWN);
-              assert.match(body, /Node.js action checks/);
+              assert.match(body, /Node.js tests/);
               assert.match(body, /^## CI report\n/);
               for (const section of ['Tests', 'Lint', 'Test coverage']) assert.ok(body.includes(`### ${section}\n`));
               assert.match(body, /<summary>Workflow jobs<\/summary>/);

@@ -45,7 +45,7 @@ when the command fails, so diagnostic reports remain available.
   env:
     CI_REPORTS_DIR: ${{ steps.report-directory.outputs.path }}
   run: ./scripts/integration-tests
-- uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@d22d9532441a353f54431721affbf3ec7874034b # PR #683
+- uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
   if: ${{ !cancelled() && steps.report-directory.outcome == 'success' }}
   with:
     directory: ${{ steps.report-directory.outputs.path }}

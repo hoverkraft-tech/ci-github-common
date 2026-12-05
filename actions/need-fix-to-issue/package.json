@@ -5,9 +5,7 @@
 	"description": "Create and categorize TODO/FIXME issues and close duplicates",
 	"type": "module",
 	"scripts": {
-		"test": "node --test",
-		"test:ci": "node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test",
-		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'"
 	},
 	"author": "hoverkraft",
 	"license": "MIT",

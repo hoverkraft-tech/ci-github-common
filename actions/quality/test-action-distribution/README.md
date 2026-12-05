@@ -24,12 +24,13 @@
 ## Overview
 
 Run a package's distribution contract tests against an isolated copy of its bundle.
-The package must declare a `test:distribution` npm script. Its tests load the
+The action runs the package's `test` npm script. An optional `test:distribution`
+script selects a different contract suite. Tests load the
 absolute `ACTION_ENTRYPOINT` path supplied by this action instead of source.
 Dependencies needed by the tests may be installed in the package; the copied
 bundle has no adjacent node_modules. Temporary files are removed even on failure.
-Use the [test workflow](../../../.github/workflows/test-action-distributions.md)
-to discover packages, install dependencies and verify checked-in distributions.
+Node.js [continuous integration](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.md)
+installs dependencies and verifies checked-in distributions for the selected package.
 
 <!-- overview:end -->
 <!-- usage:start -->

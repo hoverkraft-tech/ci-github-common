@@ -3,13 +3,9 @@
 	"version": "1.0.0",
 	"description": "Download artifact IDs with bounded retries for delayed availability",
 	"scripts": {
-		"test": "node --test",
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
 		"test:watch": "node --test --watch",
-		"test:ci": "node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test",
-		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && ncc build src/index.js --out dist --target es2022 --no-cache --minify --license licenses.txt",
-		"check:dist": "npm run build && git diff --exit-code -- dist && test -z \"$(git ls-files --others --exclude-standard -- dist)\"",
-		"test:distribution": "node --test src/index.test.js",
-		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
+		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && ncc build src/index.js --out dist --target es2022 --no-cache --minify --license licenses.txt"
 	},
 	"keywords": [
 		"github-action",

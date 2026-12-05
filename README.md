@@ -61,7 +61,6 @@ See the [documentation](docs/README.md) for detailed guides.
 ### Quality gates
 
 - [Check jobs](.github/workflows/check-jobs.md) - requires successful CI jobs and rejects unexpected skips.
-- [Test action distributions](.github/workflows/test-action-distributions.md) - discovers bundled packages and validates their distributions on host and container runners.
 - [Action distributions](.github/workflows/action-distributions.md) - regenerates committed action bundles in dependency pull requests.
 - [Publish CI reports](.github/workflows/publish-ci-reports.md) - consolidates lint, tests and coverage into one CI comment and publishes validated coverage.
 - [Linter](.github/workflows/linter.md) - runs Super Linter and shared formatting checks across the repository.
