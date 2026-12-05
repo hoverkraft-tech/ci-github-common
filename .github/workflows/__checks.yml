@@ -21,7 +21,7 @@ jobs:
       lint: ""
       test: ""
       code-ql: '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}'
-  test-bundled-actions:
+  test-action-distributions:
     name: Verify committed action distributions
     permissions:
       actions: read
