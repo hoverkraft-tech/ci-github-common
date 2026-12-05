@@ -4,7 +4,7 @@
 	"private": true,
 	"description": "Build and commit generated action distributions with validated PR policy",
 	"scripts": {
-		"test": "node --test",
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
 		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && ncc build src/index.js --out dist --target es2022 --no-cache --license licenses.txt",
 		"test:distribution": "node --test src/ActionDistributions.test.js",
 		"test:watch": "node --test --watch"

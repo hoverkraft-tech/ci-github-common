@@ -2,7 +2,7 @@
 	"name": "test-action-distribution",
 	"private": true,
 	"scripts": {
-		"test": "node --test",
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
 		"test:watch": "node --test --watch"
 	},
 	"engines": {

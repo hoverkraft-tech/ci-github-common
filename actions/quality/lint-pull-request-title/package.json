@@ -5,7 +5,7 @@
 	"description": "Validate pull request titles with the common Conventional Commits policy",
 	"type": "module",
 	"scripts": {
-		"test": "node --test"
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'"
 	},
 	"author": "hoverkraft",
 	"license": "MIT",

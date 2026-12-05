@@ -5,7 +5,7 @@
 	"type": "module",
 	"description": "Validate and remove negative reporting fixtures from the current run",
 	"scripts": {
-		"test": "node --test \"src/**/*.test.js\"",
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js' \"src/**/*.test.js\"",
 		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js --out dist --target es2022 --no-cache --minify --license licenses.txt"
 	},
 	"engines": {

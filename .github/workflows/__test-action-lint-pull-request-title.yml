@@ -3,22 +3,6 @@ on:
   workflow_call:
 permissions: {}
 jobs:
-  continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@133df96fa31a002107174959beafa09808597051 # PR #624 (unreleased)
-    name: Test lint-pull-request-title
-    permissions:
-      actions: read
-      contents: read
-      packages: read
-      security-events: write
-    with:
-      working-directory: actions/quality/lint-pull-request-title
-      build: ""
-      lint: ""
-      code-ql: ""
-      dependency-review: false
-
-      test: '{"engine":"node:test","arguments":["--test-coverage-include=src/**","--test-coverage-exclude=src/**/*.test.js"]}'
   integration-tests:
     name: Validate event title with repository configuration
     if: ${{ github.event.pull_request }}

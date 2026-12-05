@@ -1,6 +1,6 @@
 # ADR 0005: Simplify action development commands
 
-- Status: Accepted
+- Status: Partially superseded by [ADR 0006](0006-action-project-ci.md)
 - Date: 2026-12-05
 - Supersedes: The package-discovery and test-script requirements in [ADR 0002](0002-audit-action-dependency-distributions.md)
 

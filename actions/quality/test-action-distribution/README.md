@@ -29,8 +29,8 @@ script selects a different contract suite. Tests load the
 absolute `ACTION_ENTRYPOINT` path supplied by this action instead of source.
 Dependencies needed by the tests may be installed in the package; the copied
 bundle has no adjacent node_modules. Temporary files are removed even on failure.
-Use the [test workflow](../../../.github/workflows/test-action-distributions.md)
-to discover packages, install dependencies and verify checked-in distributions.
+Node.js [continuous integration](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.md)
+discovers packages, installs dependencies and verifies checked-in distributions.
 
 <!-- overview:end -->
 <!-- usage:start -->
@@ -38,7 +38,7 @@ to discover packages, install dependencies and verify checked-in distributions.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/test-action-distribution@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
+- uses: hoverkraft-tech/ci-github-common/actions/quality/test-action-distribution@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
   with:
     # Package directory containing the distribution contract test script.
     # Default: `.`
