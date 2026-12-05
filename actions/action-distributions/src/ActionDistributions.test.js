@@ -17,7 +17,7 @@ import { DistributionOptions } from "./DistributionOptions.js";
 const PACKAGE = "actions/example";
 const SHA = "a".repeat(40);
 const TRUSTED_SHA = "c".repeat(40);
-const BUILDER_PATH = ".github/workflows/__rebuild-action-distributions.yml";
+const BUILDER_PATH = ".github/workflows/__pull-request-ci.yml";
 const WRITER_PATH = ".github/workflows/__commit-action-distributions.yml";
 const workflowFile = (path, text) => ({
 	name: path.split("/").at(-1),
@@ -81,6 +81,7 @@ function fixture(t, options = {}) {
 			id: 10,
 			workflow_id: 3,
 			run_attempt: 2,
+			status: "completed",
 			conclusion: "success",
 			event: "pull_request",
 			head_sha: SHA,
@@ -88,12 +89,15 @@ function fixture(t, options = {}) {
 			head_repository: { full_name: "owner/repo" },
 			actor: { login: "dependabot[bot]", id: 49699333 },
 		},
-		workflow: { path: ".github/workflows/__rebuild-action-distributions.yml" },
+		workflow: { path: ".github/workflows/__pull-request-ci.yml" },
 		files: [{ filename: `${PACKAGE}/package-lock.json` }],
 		artifacts: [
 			{
 				id: 20,
-				name: "action-distributions-2",
+				name: new DistributionOptions(options).artifact(
+					2,
+					options.workingDirectories ?? PACKAGE,
+				),
 				expired: false,
 				size_in_bytes: 300,
 			},
@@ -171,9 +175,16 @@ function fixture(t, options = {}) {
 			},
 		},
 	});
-	const filename = path.join(temporary, "distributions.json");
-	const write = (files = [file("index.js"), file("licenses.txt")]) =>
-		fs.writeFileSync(filename, JSON.stringify(files));
+	const filename = path.join(temporary, "incoming");
+	fs.mkdirSync(filename);
+	const write = (
+		files = [file("index.js"), file("licenses.txt")],
+		directory = automation.options.directories[0] ?? PACKAGE,
+	) =>
+		fs.writeFileSync(
+			path.join(filename, `${automation.options.artifact(2, directory)}.json`),
+			JSON.stringify(files),
+		);
 	return { automation, state, context, temporary, filename, write, github };
 }
 
@@ -226,9 +237,9 @@ for (const [name, mutate] of [
 		},
 	],
 	[
-		"failed run",
+		"cancelled run",
 		(s) => {
-			s.run.conclusion = "failure";
+			s.run.conclusion = "cancelled";
 		},
 	],
 	[
@@ -298,12 +309,12 @@ for (const [name, mutate] of [
 		mutate(state);
 		await automation.prepare();
 		await automation.commit(filename);
-		assert.equal(state.outputs["artifact-id"], undefined);
+		assert.equal(state.outputs["artifact-ids"], undefined);
 		assert.equal(state.commits.length, 0);
 	});
 }
 
-test("selects only the artifact from the successful current attempt", async (t) => {
+test("selects only the artifact from the completed current attempt", async (t) => {
 	const { automation, state } = fixture(t);
 	state.artifacts.push({
 		id: 19,
@@ -311,7 +322,7 @@ test("selects only the artifact from the successful current attempt", async (t) 
 		expired: false,
 	});
 	await automation.prepare();
-	assert.equal(state.outputs["artifact-id"], 20);
+	assert.equal(state.outputs["artifact-ids"], "20");
 });
 
 for (const [name, mutate] of [
@@ -356,7 +367,7 @@ for (const [name, mutate] of [
 		const { automation, state } = fixture(t);
 		mutate(state);
 		await assert.rejects(automation.prepare());
-		assert.equal(state.outputs["artifact-id"], undefined);
+		assert.equal(state.outputs["artifact-ids"], undefined);
 	});
 }
 
@@ -372,7 +383,6 @@ for (const [name, files] of [
 	],
 	["duplicate path", [file("index.js"), file("index.js")]],
 	["invalid encoding", [{ path: `${PACKAGE}/dist/index.js`, contents: "%%%" }]],
-	["missing license", [file("index.js")]],
 	["missing entrypoint", [file("licenses.txt")]],
 	["empty artifact", []],
 ]) {
@@ -428,111 +438,88 @@ test("grouped lockfile and bundler updates select all affected configured packag
 	]);
 });
 
-test("requires complete output for every package in a grouped update", async (t) => {
+test("requires every affected package from the current attempt before committing a failed CI run", async (t) => {
 	const { automation, state, filename, write } = fixture(t);
 	automation.options.directories.push("actions/other");
 	state.files.push({ filename: "actions/other/package-lock.json" });
+	state.run.conclusion = "failure";
 	write();
-	await assert.rejects(
-		automation.commit(filename),
-		/Missing required distribution files/,
-	);
-	write([
-		file("index.js"),
-		file("licenses.txt"),
-		{ path: "actions/other/dist/index.js", contents: encode("other") },
-		{ path: "actions/other/dist/licenses.txt", contents: encode("MIT") },
-	]);
+	await assert.rejects(automation.prepare(), /actions\/other/);
+	await assert.rejects(automation.commit(filename), /ENOENT/);
+	state.artifacts.push({
+		...state.artifacts[0],
+		id: 21,
+		name: automation.options.artifact(1, "actions/other"),
+	});
+	await assert.rejects(automation.prepare(), /this attempt/);
+	state.artifacts[1].name = automation.options.artifact(2, "actions/other");
+	const other = {
+		path: "actions/other/dist/index.js",
+		contents: encode("other"),
+	};
+	write([other], "actions/other");
+	await automation.prepare();
+	assert.equal(state.outputs["artifact-ids"], "20,21");
 	await automation.commit(filename);
 	assert.equal(state.commits.length, 1);
-	assert.equal(state.commits[0].fileChanges.additions.length, 4);
+	assert.deepEqual(state.commits[0].fileChanges.additions, [
+		file("index.js"),
+		file("licenses.txt"),
+		other,
+	]);
 });
 
-test("a human update and stale build do not execute dependency code", async (t) => {
-	const { automation, context, state, temporary, filename } = fixture(t);
-	context.eventName = "pull_request";
-	context.payload.sender.login = "human";
-	const execute = () => assert.fail("Unexpected execution");
-	await automation.build({ workspace: temporary, output: filename, execute });
-	context.payload.sender.login = "dependabot[bot]";
-	state.pr.head.sha = "b".repeat(40);
-	await automation.build({ workspace: temporary, output: filename, execute });
-	assert(!fs.existsSync(filename));
+test("one package artifact cannot supply another package's output", async (t) => {
+	const { automation, state, filename, write } = fixture(t);
+	automation.options.directories.push("actions/other");
+	state.files.push({ filename: "actions/other/package-lock.json" });
+	write([
+		file("index.js"),
+		{ path: "actions/other/dist/index.js", contents: encode("other") },
+	]);
+	await assert.rejects(automation.commit(filename), /outside allowed/);
+	assert.equal(state.commits.length, 0);
 });
 
-test("builds with npm lifecycle scripts disabled and serializes generated bytes", async (t) => {
-	const { automation, context, temporary, filename, state } = fixture(t);
-	context.eventName = "pull_request";
-	const calls = [];
-	await automation.build({
-		workspace: temporary,
-		output: filename,
-		execute: (command, args, options) => {
-			calls.push({ command, args, cwd: options.cwd });
-			if (args[0] !== "run") return;
-			fs.mkdirSync(path.join(options.cwd, "dist"), { recursive: true });
-			fs.writeFileSync(
-				path.join(options.cwd, "dist/index.js"),
-				"module.exports = 42;",
-			);
-			fs.writeFileSync(path.join(options.cwd, "dist/licenses.txt"), "MIT");
-		},
-	});
-	assert.deepEqual(
-		calls.map((call) => call.args),
-		[
-			["ci", "--no-audit", "--no-fund", "--ignore-scripts"],
-			["run", "build"],
-		],
-	);
-	assert(
-		calls.every(
-			(call) =>
-				call.command === "npm" && call.cwd === path.join(temporary, PACKAGE),
-		),
-	);
-	assert.equal(automation.readPayload(filename, [PACKAGE]).length, 2);
-	assert.equal(state.outputs.built, "true");
-});
-
-test("builds a real package and supports no-change reruns", async (t) => {
-	const { automation, context, temporary, filename } = fixture(t);
-	context.eventName = "pull_request";
+test("collects existing output without installing or running package scripts", async (t) => {
+	const { automation, temporary, filename, state } = fixture(t);
 	const directory = path.join(temporary, PACKAGE);
-	fs.mkdirSync(directory, { recursive: true });
+	fs.mkdirSync(path.join(directory, "dist"), { recursive: true });
 	fs.writeFileSync(
 		path.join(directory, "package.json"),
-		JSON.stringify({
-			name: "fixture",
-			version: "1.0.0",
-			scripts: { build: "node build.cjs", preinstall: "exit 99" },
-		}),
+		JSON.stringify({ scripts: { build: "exit 99", preinstall: "exit 99" } }),
 	);
 	fs.writeFileSync(
-		path.join(directory, "package-lock.json"),
-		JSON.stringify({
-			name: "fixture",
-			version: "1.0.0",
-			lockfileVersion: 3,
-			packages: {
-				"": { name: "fixture", version: "1.0.0", hasInstallScript: true },
-			},
-		}),
+		path.join(directory, "dist/index.js"),
+		"module.exports = 42;",
 	);
-	fs.writeFileSync(
-		path.join(directory, "build.cjs"),
-		"const fs = require('node:fs'); fs.mkdirSync('dist', {recursive:true}); fs.writeFileSync('dist/index.js', 'example'); fs.writeFileSync('dist/licenses.txt', 'MIT');",
-	);
-	await automation.run("build", {
+	await automation.run("collect", {
 		workspace: temporary,
 		artifactPath: filename,
+		attempt: 2,
 	});
-	const first = fs.readFileSync(filename, "utf8");
-	await automation.run("build", {
-		workspace: temporary,
-		artifactPath: filename,
-	});
-	assert.equal(fs.readFileSync(filename, "utf8"), first);
+	assert.deepEqual(
+		automation.readPayload(state.outputs["artifact-path"], [PACKAGE]),
+		[file("index.js", "module.exports = 42;")],
+	);
+	await automation.commit(filename);
+	assert.equal(state.commits.length, 1);
+});
+
+test("collection rejects incomplete output and symlinks before upload", async (t) => {
+	const { automation, temporary, filename, state } = fixture(t);
+	const directory = path.join(temporary, PACKAGE, "dist");
+	fs.mkdirSync(directory, { recursive: true });
+	const collect = () =>
+		automation.run("collect", {
+			workspace: temporary,
+			artifactPath: filename,
+			attempt: 2,
+		});
+	await assert.rejects(collect(), /file count/);
+	fs.symlinkSync("/etc/hosts", path.join(directory, "index.js"));
+	await assert.rejects(collect(), /symlinks/);
+	assert.deepEqual(state.outputs, {});
 });
 
 for (const [name, options] of [
@@ -573,7 +560,7 @@ for (const author of [
 	{ login: "renovate[bot]", id: 29139614, "branch-prefix": "renovate/" },
 	CUSTOM_AUTHOR,
 ]) {
-	test(`${author.login} builds and commits with its configured policy`, async (t) => {
+	test(`${author.login} commits with its configured policy`, async (t) => {
 		const { automation, state, context, filename, write } = fixture(t, {
 			pullRequestAuthors: JSON.stringify([
 				"dependabot",
@@ -592,26 +579,20 @@ for (const author of [
 		context.payload.pull_request = structuredClone(state.pr);
 		state.workflow.path = state.run.path = ".github/workflows/custom-build.yml";
 		state.definitions[1].name = "custom-build.yml";
-		state.artifacts[0].name = "custom-bundle-2";
-		context.eventName = "pull_request";
-		await automation.prepareBuild();
-		assert.equal(state.outputs["head-sha"], SHA);
+		state.artifacts[0].name = automation.options.artifact(2, PACKAGE);
 		context.eventName = "workflow_run";
 		await automation.prepare();
-		assert.equal(state.outputs["artifact-id"], 20);
+		assert.equal(state.outputs["artifact-ids"], "20");
 		write();
 		await automation.commit(filename);
 		assert.equal(state.commits[0].message.headline, "build: update bundles");
 		assert.equal(state.commits[0].message.body, GENERATED_BY);
 		state.message = `${state.commits[0].message.headline}\n\n${GENERATED_BY}`;
 		state.outputs = {};
-		context.eventName = "pull_request";
-		await automation.prepareBuild();
-		assert.equal(state.outputs["head-sha"], undefined);
 		context.eventName = "workflow_run";
 		await automation.prepare();
 		await automation.commit(filename);
-		assert.equal(state.outputs["artifact-id"], undefined);
+		assert.equal(state.outputs["artifact-ids"], undefined);
 		assert.equal(
 			state.commits.length,
 			1,
@@ -630,40 +611,30 @@ for (const target of ["author", "actor"]) {
 		}
 		await automation.prepare();
 		await automation.commit(filename);
-		context.eventName = "pull_request";
-		await automation.prepareBuild();
 		assert.deepEqual(state.outputs, {});
 		assert.equal(state.commits.length, 0);
 	});
 }
 
-test("builds and commits a root action using custom script, output and required files", async (t) => {
-	const { automation, context, state, temporary, filename } = fixture(t, {
+test("collects and commits a root action with custom output and required files", async (t) => {
+	const { automation, state, temporary, filename } = fixture(t, {
 		workingDirectories: ".",
 		outputDirectory: "lib/bundle",
 		requiredFiles: "main.cjs\nNOTICE",
-		buildScript: "bundle:ci",
 	});
-	context.eventName = "pull_request";
-	const calls = [];
-	await automation.build({
+	const destination = path.join(temporary, "lib/bundle");
+	fs.mkdirSync(destination, { recursive: true });
+	fs.writeFileSync(path.join(destination, "main.cjs"), "export default 42;");
+	await assert.rejects(
+		automation.collect({ workspace: temporary, output: filename, attempt: 2 }),
+		/Missing required/,
+	);
+	fs.writeFileSync(path.join(destination, "NOTICE"), "MIT");
+	await automation.collect({
 		workspace: temporary,
 		output: filename,
-		execute: (_command, args, { cwd }) => {
-			calls.push(args);
-			assert.equal(cwd, temporary);
-			if (args[0] !== "run") return;
-			const destination = path.join(cwd, "lib/bundle");
-			fs.mkdirSync(destination, { recursive: true });
-			fs.writeFileSync(
-				path.join(destination, "main.cjs"),
-				"export default 42;",
-			);
-			fs.writeFileSync(path.join(destination, "NOTICE"), "MIT");
-		},
+		attempt: 2,
 	});
-	assert.deepEqual(calls[1], ["run", "bundle:ci"]);
-	context.eventName = "workflow_run";
 	await automation.commit(filename);
 	assert.deepEqual(
 		state.commits[0].fileChanges.additions.map((entry) => entry.path),
@@ -691,13 +662,13 @@ test("an empty required-files input still requires output for each affected pack
 	assert.equal(state.commits.length, 1);
 	automation.options.directories.push("actions/other");
 	state.files.push({ filename: "actions/other/package.json" });
-	await assert.rejects(automation.commit(filename), /Missing required/);
+	await assert.rejects(automation.commit(filename), /ENOENT/);
 });
 
 test("the action entrypoint prepares and commits the validated artifact", async (t) => {
 	const { automation, state, filename, write } = fixture(t);
 	await automation.run("prepare-commit");
-	assert.equal(state.outputs["artifact-id"], 20);
+	assert.equal(state.outputs["artifact-ids"], "20");
 	write();
 	await automation.run("commit", { artifactPath: filename });
 	assert.equal(state.commits.length, 1);
@@ -775,7 +746,7 @@ test("resolves the builder only from the writer's pinned default-branch configur
 	state.run.name = "PR-controlled name";
 	state.workflow.name = "PR-controlled registry name";
 	await automation.prepare();
-	assert.equal(state.outputs["artifact-id"], 20);
+	assert.equal(state.outputs["artifact-ids"], "20");
 	assert.deepEqual(state.workflowReads, [
 		{
 			owner: "owner",
@@ -911,7 +882,7 @@ for (const trigger of [
 			"run-name: &builder Build\non: {workflow_run: {workflows: [*builder]}}";
 		state.definitions[1].object.text = `name: Build\non: ${trigger}`;
 		await automation.prepare();
-		assert.equal(state.outputs["artifact-id"], 20);
+		assert.equal(state.outputs["artifact-ids"], "20");
 	});
 }
 
@@ -920,66 +891,38 @@ test("supports the workflow path as its default name and a scalar filter", async
 	state.definitions[0].object.text = `on: {workflow_run: {workflows: ${BUILDER_PATH}}}`;
 	state.definitions[1].object.text = "on: pull_request";
 	await automation.prepare();
-	assert.equal(state.outputs["artifact-id"], 20);
+	assert.equal(state.outputs["artifact-ids"], "20");
 });
 
 for (const outputPattern of [false, true]) {
-	for (const ignoreScripts of ["true", "false"]) {
-		test(`builds and commits workspace outputs with glob=${outputPattern} and ignore-scripts=${ignoreScripts}`, async (t) => {
-			// Arrange
-			const outputs = ["actions/a/dist", "actions/b/dist"];
-			const { automation, context, temporary, filename, state } = fixture(t, {
-				workingDirectories: ".",
-				outputDirectory: outputPattern ? "actions/**/dist" : outputs.join("\n"),
-				requiredFiles: "index.js",
-				installCommand: "pnpm install --frozen-lockfile",
-				runScriptCommand: "pnpm",
-				ignoreScripts,
-				buildScript: "package",
-			});
-			context.eventName = "pull_request";
-			state.files = [{ filename: "pnpm-lock.yaml" }];
-			state.baseTree.tree = outputs.map((path) => ({
-				path,
-				type: "tree",
-				mode: "040000",
-			}));
-			const calls = [];
-			// Act
-			await automation.build({
-				workspace: temporary,
-				output: filename,
-				execute: (command, args, { cwd }) => {
-					calls.push({ command, args, cwd });
-					if (args[0] !== "package") return;
-					for (const output of outputs) {
-						fs.mkdirSync(path.join(cwd, output), { recursive: true });
-						fs.writeFileSync(path.join(cwd, output, "index.js"), "bundle");
-					}
-				},
-			});
-			context.eventName = "workflow_run";
-			await automation.commit(filename);
-			// Assert
-			assert.deepEqual(calls, [
-				{
-					command: "pnpm",
-					args: [
-						"install",
-						"--frozen-lockfile",
-						...(ignoreScripts === "true" ? ["--ignore-scripts"] : []),
-					],
-					cwd: temporary,
-				},
-				{ command: "pnpm", args: ["package"], cwd: temporary },
-			]);
-			assert.equal(state.commits.length, 1);
-			assert.deepEqual(
-				state.commits[0].fileChanges.additions.map((file) => file.path),
-				outputs.map((output) => `${output}/index.js`),
-			);
+	test(`collects and commits workspace outputs with glob=${outputPattern}`, async (t) => {
+		const outputs = ["actions/a/dist", "actions/b/dist"];
+		const { automation, temporary, filename, state } = fixture(t, {
+			workingDirectories: ".",
+			outputDirectory: outputPattern ? "actions/**/dist" : outputs.join("\n"),
 		});
-	}
+		state.files = [{ filename: "pnpm-lock.yaml" }];
+		state.baseTree.tree = outputs.map((path) => ({
+			path,
+			type: "tree",
+			mode: "040000",
+		}));
+		for (const output of outputs) {
+			fs.mkdirSync(path.join(temporary, output), { recursive: true });
+			fs.writeFileSync(path.join(temporary, output, "index.js"), "bundle");
+		}
+		await automation.collect({
+			workspace: temporary,
+			output: filename,
+			attempt: 2,
+		});
+		await automation.commit(filename);
+		assert.equal(state.commits.length, 1);
+		assert.deepEqual(
+			state.commits[0].fileChanges.additions.map((file) => file.path),
+			outputs.map((output) => `${output}/index.js`),
+		);
+	});
 }
 
 for (const outputDirectory of [
@@ -994,18 +937,12 @@ for (const outputDirectory of [
 }
 
 for (const options of [
-	{ installCommand: "" },
-	{ installCommand: "npm ci && echo unsafe" },
-	{ installCommand: "npm ci;echo unsafe" },
-	{ runScriptCommand: "npm $(echo unsafe)" },
-	{ runScriptCommand: "" },
-	{ ignoreScripts: "yes" },
 	{ maxArtifactSize: 0 },
 	{ maxArtifactSize: 129 },
 	{ maxArtifactSize: 1.5 },
 	{ maxArtifactSize: "bad" },
 ]) {
-	test(`rejects invalid build settings ${JSON.stringify(options)}`, () => {
+	test(`rejects invalid artifact limits ${JSON.stringify(options)}`, () => {
 		assert.throws(() => new DistributionOptions(options));
 	});
 }
@@ -1137,67 +1074,13 @@ test("large artifacts use blob publication with a guarded single commit", async 
 
 test("the trusted writer enforces its own size limit before reading an oversized payload", async (t) => {
 	// Arrange
-	const { automation, state, filename } = fixture(t, { maxArtifactSize: 1 });
-	const descriptor = fs.openSync(filename, "w");
-	fs.ftruncateSync(descriptor, 1024 * 1024 + 1);
-	fs.closeSync(descriptor);
+	const { automation, state, filename, write } = fixture(t, {
+		maxArtifactSize: 1,
+	});
+	write([file("index.js", "a".repeat(1024 * 1024))]);
 	// Act
 	const result = automation.commit(filename);
 	// Assert
 	await assert.rejects(result, /size limit/);
 	assert.deepEqual(state.commits, []);
-});
-
-test("preparation exposes only eligible affected directories for shared tooling setup", async (t) => {
-	// Arrange
-	const { automation, state, context } = fixture(t);
-	automation.options.directories.push("actions/unaffected");
-	context.eventName = "pull_request";
-	// Act
-	await automation.prepareBuild();
-	// Assert
-	assert.deepEqual(state.outputs, {
-		"head-sha": SHA,
-		"working-directories": JSON.stringify([PACKAGE]),
-	});
-});
-
-test("detected install commands run independently in every affected package", async (t) => {
-	// Arrange
-	const { automation, state, context, temporary, filename } = fixture(t, {
-		installCommand: "npm ci",
-		runScriptCommand: "npm run",
-	});
-	automation.options.directories.push("actions/other");
-	state.files.push({ filename: "actions/other/package-lock.json" });
-	context.eventName = "pull_request";
-	const calls = [];
-	// Act
-	await automation.build({
-		workspace: temporary,
-		output: filename,
-		execute: (command, args, { cwd }) => {
-			calls.push({ command, args, cwd });
-			if (args[0] !== "run") return;
-			fs.mkdirSync(path.join(cwd, "dist"), { recursive: true });
-			fs.writeFileSync(path.join(cwd, "dist/index.js"), "bundle");
-			fs.writeFileSync(path.join(cwd, "dist/licenses.txt"), "MIT");
-		},
-	});
-	// Assert
-	assert.deepEqual(
-		calls.map(({ args }) => args),
-		[
-			["ci", "--ignore-scripts"],
-			["run", "build"],
-			["ci", "--ignore-scripts"],
-			["run", "build"],
-		],
-	);
-	assert.deepEqual(
-		calls.map(({ cwd }) => cwd),
-		[PACKAGE, PACKAGE, "actions/other", "actions/other"].map((directory) =>
-			path.join(temporary, directory),
-		),
-	);
 });

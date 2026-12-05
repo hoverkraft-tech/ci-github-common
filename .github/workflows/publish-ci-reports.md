@@ -47,7 +47,7 @@ on:
 permissions: {}
 jobs:
   tests:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@1ca39658072b3e4c40c71fb39c957118b7b73077 # PR #624 (unreleased)
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@ec682a1547aa7f917034bd62a833aac7e09709d1 # PR #624 (unreleased)
     permissions:
       actions: read
       contents: read

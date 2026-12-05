@@ -1,14 +1,14 @@
 name: Action distributions
 description: |
-  Discover, build or commit generated Node.js action distributions using validated PR policy.
-  The [reusable workflow](../../.github/workflows/action-distributions.md) handles
-  runner setup, artifacts, App tokens and event routing; use it for repository setup.
+  Collect already-built Node.js action distributions or commit them using validated PR policy.
+  Normal CI calls `collect` after a successful build, before checking committed output.
+  It uploads one artifact per package and run attempt, using actions/upload-artifact.
+  Collection never installs dependencies or executes package scripts.
 
-  This composite action owns the build and publication logic. Its
-  operations are `discover`, `prepare-build`, `build`, `prepare-commit` and `commit`. Preparation
-  validates the originating event and selects affected packages before execution.
-  Build operations require a read-only PR job. Commit operations require a trusted
-  default-branch workflow_run job and never execute or check out PR code.
+  The [reusable workflow](../../.github/workflows/action-distributions.md) owns the
+  trusted writer: it validates the originating CI run, downloads affected packages
+  and commits their output together. It never checks out or executes PR code.
+  `discover` exposes package discovery for workflows that need it.
 author: hoverkraft
 branding:
   icon: package
@@ -16,66 +16,52 @@ branding:
 
 inputs:
   operation:
-    description: Operation to execute (discover, prepare-build, build, prepare-commit or commit).
+    description: Operation to execute (discover, collect, prepare-commit or commit).
     required: true
   working-directories:
-    description: Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.
+    description: Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script. Collection requires one literal directory.
     default: ""
   output-directory:
     description: Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.
     default: dist
   required-files:
     description: Newline-separated files required in every generated directory. Empty accepts any nonempty output.
-    default: |
-      index.js
-      licenses.txt
+    default: index.js
   pull-request-authors:
     description: JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
     default: '["dependabot","renovate"]'
   artifact-name:
-    description: Artifact name prefix. The run attempt is appended automatically. Use the same value for build and commit.
+    description: Artifact name prefix. Run attempt and package identity are appended automatically. Use the same value for collection and commit.
     default: action-distributions
   build-script:
-    description: Package script name to run after a locked dependency installation.
+    description: Build script name used to discover eligible packages; this action never runs it.
     default: build
-  install-command:
-    description: Locked install command from ci-github-nodejs/get-package-manager. The executable must already be installed; arguments are passed without a shell.
-    default: npm ci --no-audit --no-fund
-  run-script-command:
-    description: Script command from ci-github-nodejs/get-package-manager, used for every selected package without a shell.
-    default: npm run
-  ignore-scripts:
-    description: Disable install lifecycle scripts. Set false only in the read-only builder when the package requires approved hooks.
-    default: "true"
+  retention-days:
+    description: Retention for uploaded artifacts, within the repository policy.
+    default: "1"
   max-artifact-size:
-    description: Maximum serialized artifact size in MiB (integer from 1 to 128). Use the same limit for build and writer.
+    description: Maximum serialized artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.
     default: "20"
   commit-message:
     description: Single-line commit headline. Per-author suffixes and a loop-prevention body trailer are appended.
     default: "build: regenerate action distributions"
   workspace:
-    description: Absolute path of the exact PR head checkout, required for build.
+    description: Absolute path of the exact PR head checkout, required for collection.
     default: ${{ github.workspace }}
   artifact-path:
-    description: Absolute JSON artifact path to write for build or read for commit.
-    default: ${{ runner.temp }}/action-distributions/distributions.json
+    description: Directory for collected or downloaded JSON artifacts.
+    default: ${{ runner.temp }}/action-distributions
   github-token:
-    description: GitHub token for API calls. Use a read-only token for building and an App token only for committing.
+    description: GitHub token for API calls. Use a read-only token for collection and an App token only for committing.
     default: ${{ github.token }}
 
 outputs:
   working-directories:
-    description: JSON array of package directories selected by discover or affected packages selected by prepare-build for an eligible PR.
+    description: JSON array of package directories selected by discover.
     value: ${{ steps.distributions.outputs.working-directories }}
-  head-sha:
-    description: Eligible current PR head selected by prepare-build; empty when skipped.
-    value: ${{ steps.distributions.outputs.head-sha }}
-  built:
-    description: Whether build produced a validated distribution artifact.
-    value: ${{ steps.distributions.outputs.built }}
-  artifact-id:
-    description: Validated artifact selected by prepare-commit; empty when skipped.
-    value: ${{ steps.distributions.outputs.artifact-id }}
+  artifact-ids:
+    description: Comma-separated validated artifact IDs selected by prepare-commit; empty when skipped.
+    value: ${{ steps.distributions.outputs.artifact-ids }}
 
 runs:
   using: composite
@@ -93,9 +79,6 @@ runs:
         REQUIRED_FILES: ${{ inputs.required-files }}
         PULL_REQUEST_AUTHORS: ${{ inputs.pull-request-authors }}
         ARTIFACT_NAME: ${{ inputs.artifact-name }}
-        INSTALL_COMMAND: ${{ inputs.install-command }}
-        RUN_SCRIPT_COMMAND: ${{ inputs.run-script-command }}
-        IGNORE_SCRIPTS: ${{ inputs.ignore-scripts }}
         MAX_ARTIFACT_SIZE: ${{ inputs.max-artifact-size }}
         BUILD_SCRIPT: ${{ inputs.build-script }}
         COMMIT_MESSAGE: ${{ inputs.commit-message }}
@@ -109,3 +92,11 @@ runs:
             workspace: process.env.DISTRIBUTION_WORKSPACE,
             artifactPath: process.env.DISTRIBUTION_ARTIFACT_PATH,
           });
+    - name: Upload built distribution
+      if: inputs.operation == 'collect'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: ${{ steps.distributions.outputs.artifact-name }}
+        path: ${{ steps.distributions.outputs.artifact-path }}
+        if-no-files-found: error
+        retention-days: ${{ inputs.retention-days }}

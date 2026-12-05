@@ -8646,8 +8646,6 @@ __nccwpck_require__.d(__webpack_exports__, {
 
 ;// CONCATENATED MODULE: external "node:assert/strict"
 const strict_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:assert/strict");
-;// CONCATENATED MODULE: external "node:child_process"
-const external_node_child_process_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:child_process");
 ;// CONCATENATED MODULE: external "node:crypto"
 const external_node_crypto_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:crypto");
 ;// CONCATENATED MODULE: external "node:fs"
@@ -8722,6 +8720,7 @@ class DistributionCommit {
 ;// CONCATENATED MODULE: ./src/DistributionOptions.js
 
 
+
 const AUTHOR_PRESETS = {
 	hoverkraft: {
 		login: "hoverkraft-bot[bot]",
@@ -8745,15 +8744,8 @@ class DistributionOptions {
 	constructor(options = {}) {
 		this.directories = this.lines(options.workingDirectories ?? "");
 		this.outputDirectories = this.lines(options.outputDirectory ?? "dist");
-		this.installCommand = this.command(
-			options.installCommand ?? "npm ci --no-audit --no-fund",
-		);
-		this.runScriptCommand = this.command(options.runScriptCommand ?? "npm run");
-		this.ignoreScripts = options.ignoreScripts ?? "true";
 		this.maxBytes = Number(options.maxArtifactSize ?? 20) * 1024 * 1024;
-		this.requiredFiles = this.lines(
-			options.requiredFiles ?? "index.js\nlicenses.txt",
-		);
+		this.requiredFiles = this.lines(options.requiredFiles ?? "index.js");
 		this.buildScript = options.buildScript ?? "build";
 		this.artifactName = options.artifactName ?? "action-distributions";
 		this.commitMessage =
@@ -8787,10 +8779,6 @@ class DistributionOptions {
 		);
 		this.validateOutputDirectories(this.outputDirectories);
 		strict_namespaceObject(
-			["true", "false"].includes(this.ignoreScripts),
-			"Invalid ignore-scripts value",
-		);
-		strict_namespaceObject(
 			Number.isSafeInteger(this.maxBytes / 1024 / 1024) &&
 				this.maxBytes >= 1024 * 1024 &&
 				this.maxBytes <= 128 * 1024 * 1024,
@@ -8814,19 +8802,6 @@ class DistributionOptions {
 				!/[\r\n]/.test(this.commitMessage),
 			"Expected a single-line commit headline",
 		);
-	}
-
-	command(value) {
-		strict_namespaceObject(
-			typeof value === "string" && value.trim(),
-			"Expected a package command",
-		);
-		const parts = value.trim().split(/\s+/);
-		strict_namespaceObject(
-			parts.every((part) => /^[a-zA-Z0-9_./=:-]+$/.test(part)),
-			"Expected command arguments without shell syntax",
-		);
-		return parts;
 	}
 
 	lines(value) {
@@ -8913,8 +8888,13 @@ class DistributionOptions {
 		);
 	}
 
-	artifact(attempt) {
-		return `${this.artifactName}-${attempt}`;
+	artifact(attempt, directory) {
+		strict_namespaceObject(
+			/^[1-9]\d*$/.test(String(attempt)),
+			"Expected a positive run attempt",
+		);
+		const key = (0,external_node_crypto_namespaceObject.createHash)("sha256").update(directory).digest("hex");
+		return `${this.artifactName}-${attempt}-${key}`;
 	}
 
 	headline(author) {
@@ -8927,9 +8907,6 @@ class DistributionOptions {
 		return {
 			workingDirectories: process.env.WORKING_DIRECTORIES,
 			outputDirectory: process.env.OUTPUT_DIRECTORY,
-			installCommand: process.env.INSTALL_COMMAND,
-			runScriptCommand: process.env.RUN_SCRIPT_COMMAND,
-			ignoreScripts: process.env.IGNORE_SCRIPTS,
 			maxArtifactSize: process.env.MAX_ARTIFACT_SIZE,
 			requiredFiles: process.env.REQUIRED_FILES,
 			pullRequestAuthors: process.env.PULL_REQUEST_AUTHORS,
@@ -9222,7 +9199,6 @@ class DistributionWorkflow {
 
 
 
-
 const GENERATED_BY = "Generated-by: ci-github-common/action-distributions";
 const INLINE_COMMIT_BYTES = 20 * 1024 * 1024;
 
@@ -9242,17 +9218,18 @@ class ActionDistributions {
 		this.fullName = `${this.repo.owner}/${this.repo.repo}`;
 	}
 
-	async run(operation, { workspace, artifactPath } = {}) {
+	async run(
+		operation,
+		{ workspace, artifactPath, attempt = process.env.GITHUB_RUN_ATTEMPT } = {},
+	) {
 		switch (operation) {
 			case "discover": {
 				const packages = await this.packages(this.context.sha);
 				this.core.setOutput("working-directories", JSON.stringify(packages));
 				return;
 			}
-			case "prepare-build":
-				return this.prepareBuild();
-			case "build":
-				return this.build({ workspace, output: artifactPath });
+			case "collect":
+				return this.collect({ workspace, output: artifactPath, attempt });
 			case "prepare-commit":
 				return this.prepare();
 			case "commit":
@@ -9315,70 +9292,40 @@ class ActionDistributions {
 		return data.commit.message.split(/\r?\n/).includes(GENERATED_BY);
 	}
 
-	async buildSource() {
-		const { pull_request: original, sender } = this.context.payload;
-		if (this.context.eventName !== "pull_request") return null;
-		const { data: pr } = await this.github.rest.pulls.get({
-			...this.repo,
-			pull_number: original.number,
-		});
-		if (
-			!this.eligible(pr, original.head.sha, original.head.ref, sender) ||
-			(await this.generatedHead(pr.head.sha))
-		)
-			return null;
-		const packages = await this.affectedPackages(pr);
-		return packages.length ? { pr, packages } : null;
-	}
-
-	async prepareBuild() {
-		const source = await this.buildSource();
-		if (source) {
-			this.core.setOutput("head-sha", source.pr.head.sha);
-			this.core.setOutput(
-				"working-directories",
-				JSON.stringify(source.packages),
-			);
-		}
-	}
-
-	async build({ workspace, output, execute = external_node_child_process_namespaceObject.execFileSync }) {
-		const source = await this.buildSource();
-		if (!source) return;
-		const { packages } = source;
+	async collect({ workspace, output, attempt }) {
+		const [directory] = this.options.directories;
+		strict_namespaceObject(
+			this.options.directories.length === 1 && !/[*?]/.test(directory),
+			"Collection requires one literal working directory",
+		);
+		await this.outputs.resolve(
+			this.context.payload.pull_request?.base.sha ?? this.context.sha,
+			[directory],
+		);
 		const files = [];
-		for (const directory of packages) {
-			const cwd = external_node_path_namespaceObject.join(workspace, directory);
-			const [installer, ...installArgs] = this.options.installCommand;
-			if (this.options.ignoreScripts === "true")
-				installArgs.push("--ignore-scripts");
-			execute(installer, installArgs, { cwd, stdio: "inherit" });
-			const [runner, ...runArgs] = this.options.runScriptCommand;
-			execute(runner, [...runArgs, this.options.buildScript], {
-				cwd,
-				stdio: "inherit",
-			});
-			for (const outputPath of this.outputs.paths(directory))
-				this.collect(workspace, outputPath, files);
-		}
+		for (const outputPath of this.outputs.paths(directory))
+			this.collectFiles(workspace, outputPath, files);
 		const payload = JSON.stringify(files);
 		strict_namespaceObject(
 			Buffer.byteLength(payload) <= this.options.maxBytes,
 			"Distribution artifact exceeds size limit",
 		);
-		external_node_fs_namespaceObject.mkdirSync(external_node_path_namespaceObject.dirname(output), { recursive: true });
-		external_node_fs_namespaceObject.writeFileSync(output, payload);
-		this.readPayload(output, packages);
-		this.core.setOutput("built", "true");
+		const name = this.options.artifact(attempt, directory);
+		const filename = external_node_path_namespaceObject.join(output, `${name}.json`);
+		external_node_fs_namespaceObject.mkdirSync(output, { recursive: true });
+		external_node_fs_namespaceObject.writeFileSync(filename, payload);
+		this.readPayload(filename, [directory]);
+		this.core.setOutput("artifact-name", name);
+		this.core.setOutput("artifact-path", filename);
 	}
 
-	collect(workspace, relative, files) {
+	collectFiles(workspace, relative, files) {
 		const absolute = external_node_path_namespaceObject.join(workspace, relative);
 		const stat = external_node_fs_namespaceObject.lstatSync(absolute);
 		strict_namespaceObject(!stat.isSymbolicLink(), "Distribution symlinks are unsupported");
 		if (stat.isDirectory()) {
 			for (const name of external_node_fs_namespaceObject.readdirSync(absolute).sort())
-				this.collect(workspace, `${relative}/${name}`, files);
+				this.collectFiles(workspace, `${relative}/${name}`, files);
 			return;
 		}
 		strict_namespaceObject(stat.isFile(), "Expected a regular distribution file");
@@ -9401,7 +9348,8 @@ class ActionDistributions {
 			run_id: event.id,
 		});
 		if (
-			run.conclusion !== "success" ||
+			run.status !== "completed" ||
+			!["success", "failure"].includes(run.conclusion) ||
 			run.event !== "pull_request" ||
 			run.head_repository?.full_name !== this.fullName ||
 			!run.head_branch ||
@@ -9434,7 +9382,7 @@ class ActionDistributions {
 	async prepare() {
 		const source = await this.source();
 		if (!source) return;
-		const { run } = source;
+		const { run, packages } = source;
 		const artifacts = await this.github.paginate(
 			this.github.rest.actions.listWorkflowRunArtifacts,
 			{
@@ -9443,20 +9391,28 @@ class ActionDistributions {
 				per_page: 100,
 			},
 		);
-		const matching = artifacts.filter(
-			(artifact) => artifact.name === this.options.artifact(run.run_attempt),
-		);
-		strict_namespaceObject.equal(
-			matching.length,
-			1,
-			"Expected one distribution artifact for this attempt",
-		);
+		const matching = packages.map((directory) => {
+			const name = this.options.artifact(run.run_attempt, directory);
+			const found = artifacts.filter((artifact) => artifact.name === name);
+			strict_namespaceObject.equal(
+				found.length,
+				1,
+				`Expected one distribution artifact for ${directory} in this attempt; rerun all CI jobs`,
+			);
+			return found[0];
+		});
 		strict_namespaceObject(
-			!matching[0].expired &&
-				matching[0].size_in_bytes <= this.options.maxBytes,
+			matching.every((artifact) => !artifact.expired) &&
+				matching.reduce(
+					(bytes, artifact) => bytes + artifact.size_in_bytes,
+					0,
+				) <= this.options.maxBytes,
 			"Artifact expired or too large",
 		);
-		this.core.setOutput("artifact-id", matching[0].id);
+		this.core.setOutput(
+			"artifact-ids",
+			matching.map((artifact) => artifact.id).join(","),
+		);
 	}
 
 	readPayload(filename, packages) {
@@ -9514,8 +9470,21 @@ class ActionDistributions {
 		return files;
 	}
 
-	async changes(source, filename) {
-		const files = this.readPayload(filename, source.packages);
+	async changes(source, artifactPath) {
+		let bytes = 0;
+		const files = source.packages.flatMap((directory) => {
+			const filename = external_node_path_namespaceObject.join(
+				artifactPath,
+				`${this.options.artifact(source.run.run_attempt, directory)}.json`,
+			);
+			bytes += external_node_fs_namespaceObject.statSync(filename).size;
+			strict_namespaceObject(
+				bytes <= this.options.maxBytes,
+				"Distribution artifacts exceed size limit",
+			);
+			return this.readPayload(filename, [directory]);
+		});
+		strict_namespaceObject(files.length <= 1000, "Invalid distribution file count");
 		const { data: tree } = await this.github.rest.git.getTree({
 			...this.repo,
 			tree_sha: source.pr.head.sha,
