@@ -110,10 +110,6 @@ Test observable contracts, including failed
 commands, invalid evidence, fork permissions and partial reruns. Do not copy the
 upstream tools' parser test suites into this repository.
 
-Preparation applies a temporary `patch-package` fix during source tests and builds
-for [JUnit root layouts](https://github.com/ctrf-io/junit-to-ctrf/pull/93). Remove
-the patch and its build dependency after upgrading to the fixed release.
-
 Regenerate action/workflow readmes through CI Dokumentor after metadata changes.
 See the [consumer contract](../../.github/workflows/publish-ci-reports.md).
 
@@ -148,9 +144,11 @@ gh act -W .github/workflows/<workflow>.yml  # Exercise workflows locally when ne
 
 [Dependabot](../../.github/dependabot.yml) is the primary dependency updater for Dockerfile
 images, GitHub Actions, npm, and devcontainer dependencies.
-[Renovate](../../.github/renovate.json) only updates tags and digests in `uses: docker://...`
+[Renovate](../../.github/renovate.json) updates tags and digests in `uses: docker://...`
 action references, including Ratchet and Super-Linter, which
 [Dependabot does not support](https://github.com/dependabot/dependabot-core/issues/8362).
+It also maintains the `node-image` default in the
+[distribution test workflow](../../.github/workflows/test-action-distributions.md).
 Super-Linter's Dockerfile and workflow references receive separate update pull
 requests from their respective bots; review them together to keep the images aligned.
 

@@ -24,8 +24,10 @@
 ## Overview
 
 Run a package's distribution contract tests against an isolated copy of its bundle.
-The package must declare a `test:distribution` npm script. Its tests load the
+The action detects the package manager and runs its `test` script. An optional `test:distribution`
+script selects a different contract suite. Tests load the
 absolute `ACTION_ENTRYPOINT` path supplied by this action instead of source.
+Configure the package manager before calling this action.
 Dependencies needed by the tests may be installed in the package; the copied
 bundle has no adjacent node_modules. Temporary files are removed even on failure.
 Use the [test workflow](../../../.github/workflows/test-action-distributions.md)

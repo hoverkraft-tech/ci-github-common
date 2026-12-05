@@ -131,11 +131,12 @@ workflow exercised, with `describe`, `it` and Arrange/Act/Assert sections.
 GitHub Script steps use the helpers it already provides. Keep raw filesystem
 operations only where no provided helper covers the operation.
 
-Node's JUnit root layout needs the fix already submitted as
-[JUnit-to-CTRF PR #93](https://github.com/ctrf-io/junit-to-ctrf/pull/93). As checked on
-2026-12-02, the PR is open and the latest release remains 0.2.0. Apply that small
-upstream fix with `patch-package` during builds and source tests; remove the patch
-and build dependency when the fix is released. Do not introduce a second parser.
+On 2026-12-02, Node's JUnit root layout required the fix submitted as
+[JUnit-to-CTRF PR #93](https://github.com/ctrf-io/junit-to-ctrf/pull/93). The PR was
+open and the latest release was 0.2.0, so builds and source tests applied that small
+upstream fix with `patch-package` instead of introducing a second parser.
+On 2026-12-07, upgrading to the published 0.2.1 release removed the patch and its
+build dependency. Existing tests retain coverage for root cases and unnamed suites.
 Other temporary workarounds retain their own upstream links and narrow scope.
 
 Release Common first, then Node.js, then dependent providers and consumers.

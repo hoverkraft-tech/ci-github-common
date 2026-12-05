@@ -22,31 +22,45 @@ jobs:
       # https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
       test: '{"command":"test:ci","coverage":"github","comment":false,"report-file":".reports/junit.xml,.reports/lcov.info"}'
   integration-tests:
-    name: Execute package distribution contracts (${{ matrix.environment }})
+    name: Execute package distribution contracts (${{ matrix.package-manager }}, ${{ matrix.environment }})
     runs-on: ubuntu-latest
     permissions:
       contents: read
     strategy:
       matrix:
-        environment:
-          - host
-          - container
+        include:
+          - environment: host
+            package-manager: npm
+          - environment: container
+            package-manager: pnpm
     container: ${{ matrix.environment == 'container' && 'node:24' || '' }}
     steps:
       - name: Arrange - Package with a standalone distribution
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
-          FIXTURE_PATH: ${{ runner.temp }}/distribution-fixture
+          FIXTURE_PATH: ${{ github.workspace }}/distribution-fixture
+          PACKAGE_MANAGER: ${{ matrix.package-manager }}
         with:
           script: |
             const fs = require('node:fs');
             const path = require('node:path');
             const directory = process.env.FIXTURE_PATH;
+            const manager = process.env.PACKAGE_MANAGER;
+            const version = manager === 'pnpm' ? '10.33.0' : (await exec.getExecOutput('npm', ['--version'])).stdout.trim();
             await io.mkdirP(path.join(directory, 'dist'));
-            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ scripts: { 'test:distribution': 'node contract.cjs' } }));
+            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ packageManager: `${manager}@${version}`, scripts: { test: 'node contract.cjs' } }));
             fs.writeFileSync(path.join(directory, 'dist/index.js'), 'exports.value = 42;');
-            fs.writeFileSync(path.join(directory, 'contract.cjs'), 'require("node:assert/strict").equal(require(process.env.ACTION_ENTRYPOINT).value, 42);');
+            fs.writeFileSync(path.join(directory, 'contract.cjs'), [
+              'const assert = require("node:assert/strict");',
+              'assert.equal(require(process.env.ACTION_ENTRYPOINT).value, 42);',
+              `assert.equal(process.env.npm_config_user_agent.split('/')[0], ${JSON.stringify(manager)});`,
+            ].join('\n'));
+      - name: Arrange - Configure the package manager without installing dependencies
+        uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+        with:
+          working-directory: ${{ github.workspace }}/distribution-fixture
+          install-dependencies: "false"
       - name: Act and assert - Run package-owned contract tests
         uses: $/actions/quality/test-action-distribution
         with:
-          working-directory: ${{ runner.temp }}/distribution-fixture
+          working-directory: ${{ github.workspace }}/distribution-fixture
