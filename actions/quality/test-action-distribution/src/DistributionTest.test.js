@@ -15,7 +15,7 @@ function fixture(t) {
 	fs.mkdirSync(temporary);
 	fs.writeFileSync(
 		path.join(workspace, "package.json"),
-		JSON.stringify({ scripts: { "test:distribution": "node contract.cjs" } }),
+		JSON.stringify({ scripts: { test: "node contract.cjs" } }),
 	);
 	fs.writeFileSync(
 		path.join(workspace, "contract.cjs"),
@@ -48,6 +48,17 @@ test("executes the package's contracts against only the copied bundle and cleans
 	const { run, temporary } = fixture(t);
 	await run();
 	assert.deepEqual(fs.readdirSync(temporary), []);
+});
+
+test("a dedicated distribution script takes precedence over source tests", async (t) => {
+	const { workspace, run } = fixture(t);
+	fs.writeFileSync(
+		path.join(workspace, "package.json"),
+		JSON.stringify({
+			scripts: { test: "exit 1", "test:distribution": "node contract.cjs" },
+		}),
+	);
+	await run();
 });
 
 test("missing bundled dependencies fail even when installed beside source; cleanup still runs", async (t) => {

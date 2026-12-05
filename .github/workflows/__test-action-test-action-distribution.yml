@@ -4,7 +4,7 @@ on:
 permissions: {}
 jobs:
   continuous-integration:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@a52b36c38477c7e8419c6e8ac582bc51df906228 # PR #624 (unreleased)
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@133df96fa31a002107174959beafa09808597051 # PR #624 (unreleased)
     name: Test test-action-distribution
     permissions:
       actions: read
@@ -18,6 +18,7 @@ jobs:
       code-ql: ""
       dependency-review: false
 
+      test: '{"engine":"node:test","arguments":["--test-coverage-include=src/**","--test-coverage-exclude=src/**/*.test.js"]}'
   integration-tests:
     name: Execute package distribution contracts (${{ matrix.environment }})
     runs-on: ubuntu-latest
@@ -40,7 +41,7 @@ jobs:
             const path = require('node:path');
             const directory = process.env.FIXTURE_PATH;
             await io.mkdirP(path.join(directory, 'dist'));
-            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ scripts: { 'test:distribution': 'node contract.cjs' } }));
+            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ scripts: { test: 'node contract.cjs' } }));
             fs.writeFileSync(path.join(directory, 'dist/index.js'), 'exports.value = 42;');
             fs.writeFileSync(path.join(directory, 'contract.cjs'), 'require("node:assert/strict").equal(require(process.env.ACTION_ENTRYPOINT).value, 42);');
       - name: Act and assert - Run package-owned contract tests

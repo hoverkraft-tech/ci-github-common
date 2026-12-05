@@ -39,13 +39,13 @@ default-branch workflow_run job and never execute or check out PR code.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
   with:
     # Operation to execute (discover, prepare-build, build, prepare-commit or commit).
     # This input is required.
     operation: ""
 
-    # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages declaring build and check:dist scripts.
+    # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.
     working-directories: ""
 
     # Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.
@@ -60,7 +60,7 @@ default-branch workflow_run job and never execute or check out PR code.
       index.js
       licenses.txt
 
-    # JSON array of dependabot or renovate presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
+    # JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
     # Default: `["dependabot","renovate"]`
     pull-request-authors: '["dependabot","renovate"]'
 
@@ -113,10 +113,10 @@ default-branch workflow_run job and never execute or check out PR code.
 | **Input**                  | **Description**                                                                                                                                                                                            | **Required** | **Default**                                                                                       |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------- |
 | **`operation`**            | Operation to execute (discover, prepare-build, build, prepare-commit or commit).                                                                                                                           | **true**     | -                                                                                                 |
-| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages declaring build and check:dist scripts.                                            | **false**    | -                                                                                                 |
+| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.                                        | **false**    | -                                                                                                 |
 | **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping. | **false**    | `dist`                                                                                            |
 | **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                          | **false**    | <!-- textlint-disable --><pre lang="text">index.js&#13;licenses.txt</pre><!-- textlint-enable --> |
-| **`pull-request-authors`** | JSON array of dependabot or renovate presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                              | **false**    | `["dependabot","renovate"]`                                                                       |
+| **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                  | **false**    | `["dependabot","renovate"]`                                                                       |
 | **`artifact-name`**        | Artifact name prefix. The run attempt is appended automatically. Use the same value for build and commit.                                                                                                  | **false**    | `action-distributions`                                                                            |
 | **`build-script`**         | Package script name to run after a locked dependency installation.                                                                                                                                         | **false**    | `build`                                                                                           |
 | **`install-command`**      | Locked install command from ci-github-nodejs/get-package-manager. The executable must already be installed; arguments are passed without a shell.                                                          | **false**    | `npm ci --no-audit --no-fund`                                                                     |

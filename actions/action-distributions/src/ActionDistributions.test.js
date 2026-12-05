@@ -569,6 +569,7 @@ const CUSTOM_AUTHOR = {
 	"branch-prefix": "updates/",
 };
 for (const author of [
+	{ login: "hoverkraft-bot[bot]", id: 128996893, "branch-prefix": "renovate/" },
 	{ login: "renovate[bot]", id: 29139614, "branch-prefix": "renovate/" },
 	CUSTOM_AUTHOR,
 ]) {
@@ -577,6 +578,7 @@ for (const author of [
 			pullRequestAuthors: JSON.stringify([
 				"dependabot",
 				"renovate",
+				"hoverkraft",
 				CUSTOM_AUTHOR,
 			]),
 			artifactName: "custom-bundle",
@@ -739,6 +741,7 @@ test("automatic writer discovery uses only base manifests and rejects newly intr
 						mode: "100644",
 						sha: "manifest",
 					},
+					{ path: `${PACKAGE}/action.yml`, type: "blob", mode: "100644" },
 				],
 			},
 		};
@@ -750,7 +753,7 @@ test("automatic writer discovery uses only base manifests and rejects newly intr
 				encoding: "base64",
 				content: encode(
 					JSON.stringify({
-						scripts: { build: "build", "check:dist": "check" },
+						scripts: { build: "build" },
 					}),
 				),
 			},

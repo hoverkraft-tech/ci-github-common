@@ -1,17 +1,19 @@
 # Discover bundled Node.js actions and validate each checked-in distribution on a
 # host runner and in a Node.js container. Requires contents: read only.
 #
-# Packages at the root or under actions/ are discovered when they declare build
-# and check:dist scripts. Override working-directories with newline-separated
+# Packages at the root or under actions/ are discovered from their action manifest
+# and build script. Override working-directories with newline-separated
 # literal directories or glob patterns (`*`, `**`, `?`). An empty result skips testing.
 #
-# Each package must commit its npm lockfile and declare test:distribution. That
-# script runs package-owned contract tests which load process.env.ACTION_ENTRYPOINT.
+# Each package must commit its npm lockfile and declare a test script. An optional
+# test:distribution script selects a different suite. Contract tests load
+# process.env.ACTION_ENTRYPOINT.
 # The shared test action supplies an isolated dist/index.js, clears NODE_PATH and
 # NODE_OPTIONS, propagates test failures and removes temporary files. Tests may
 # use development dependencies; the bundle must include its runtime dependencies.
 #
-# check:dist must rebuild the distribution and reject modified or untracked output.
+# The host job rebuilds once and rejects modified, staged, deleted or untracked
+# output. Both environments test the committed distribution in isolation.
 # Dependency lifecycle scripts are disabled during installation. This workflow
 # never writes commits. Run source tests with the Node.js continuous-integration
 # workflow, and keep action integration tests and repository security checks in CI.
@@ -21,7 +23,7 @@ on:
   workflow_call:
     inputs:
       working-directories:
-        description: Newline-separated package directories or glob patterns. Empty discovers root and `actions/**` packages declaring build and check:dist scripts.
+        description: Newline-separated package directories or glob patterns. Empty discovers root and `actions/**` actions with a build script.
         type: string
         default: ""
       output-directory:
@@ -29,7 +31,7 @@ on:
         type: string
         default: dist
       node-version:
-        description: Node.js version installed for checks on both the host and Node.js 24 container.
+        description: Node.js version installed for tests on both the host and the pinned Node.js container.
         type: string
         default: "24"
 
@@ -64,7 +66,7 @@ jobs:
       matrix:
         directory: ${{ fromJSON(needs.discover.outputs.directories) }}
         environment: [host, container]
-    container: ${{ matrix.environment == 'container' && 'node:24' || '' }}
+    container: ${{ matrix.environment == 'container' && 'node:24@sha256:9a870218441ce75f25e49dff2ab2a8eefd47004b77da810b4b51986adf4cffcc' || '' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -76,11 +78,22 @@ jobs:
       - name: Trust the checked-out workspace in the container
         if: matrix.environment == 'container'
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
-      - name: Install dependencies and verify the checked-in distribution
+      - name: Install locked dependencies
         working-directory: ${{ matrix.directory }}
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify the checked-in distribution
+        if: matrix.environment == 'host'
+        working-directory: ${{ matrix.directory }}
+        env:
+          OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
         run: |
-          npm ci --ignore-scripts --no-audit --no-fund
-          npm run check:dist
+          npm run build
+          changes=$(git status --porcelain --untracked-files=all -- "$OUTPUT_DIRECTORY")
+          if [ -n "$changes" ]; then
+            printf '%s\n' "$changes"
+            echo '::error::Distribution is stale. Run npm run build in this package and commit its output.'
+            exit 1
+          fi
       - uses: $/actions/quality/test-action-distribution
         with:
           working-directory: ${{ matrix.directory }}

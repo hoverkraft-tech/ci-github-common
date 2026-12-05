@@ -24,6 +24,13 @@ class DistributionPackages {
 			"Cannot discover packages from a truncated repository tree",
 		);
 		const selected = patterns.length ? patterns : [".", "actions/**"];
+		const actions = new Set(
+			data.tree
+				.filter((entry) =>
+					["action.yml", "action.yaml"].includes(path.basename(entry.path)),
+				)
+				.map((entry) => path.dirname(entry.path)),
+		);
 		const packages = [];
 		for (const entry of data.tree) {
 			if (path.basename(entry.path) !== "package.json") continue;
@@ -44,6 +51,7 @@ class DistributionPackages {
 				continue;
 			if (!selected.some((pattern) => path.matchesGlob(directory, pattern)))
 				continue;
+			if (!patterns.length && !actions.has(directory)) continue;
 			assert(
 				entry.type === "blob" && entry.mode === "100644",
 				"Expected a regular package manifest",
@@ -57,11 +65,8 @@ class DistributionPackages {
 				Buffer.from(blob.content, "base64").toString("utf8"),
 			);
 			if (
-				[this.options.buildScript, "check:dist"].every(
-					(name) =>
-						typeof manifest.scripts?.[name] === "string" &&
-						manifest.scripts[name].trim(),
-				)
+				typeof manifest.scripts?.[this.options.buildScript] === "string" &&
+				manifest.scripts[this.options.buildScript].trim()
 			)
 				packages.push(directory);
 		}

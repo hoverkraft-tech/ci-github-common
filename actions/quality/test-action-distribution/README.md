@@ -24,7 +24,8 @@
 ## Overview
 
 Run a package's distribution contract tests against an isolated copy of its bundle.
-The package must declare a `test:distribution` npm script. Its tests load the
+The action runs the package's `test` npm script. An optional `test:distribution`
+script selects a different contract suite. Tests load the
 absolute `ACTION_ENTRYPOINT` path supplied by this action instead of source.
 Dependencies needed by the tests may be installed in the package; the copied
 bundle has no adjacent node_modules. Temporary files are removed even on failure.
@@ -37,7 +38,7 @@ to discover packages, install dependencies and verify checked-in distributions.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/test-action-distribution@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/quality/test-action-distribution@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
   with:
     # Package directory containing the distribution contract test script.
     # Default: `.`

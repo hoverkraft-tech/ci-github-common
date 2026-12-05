@@ -62,10 +62,12 @@ CodeQL and dependency review run once for the repository through the same
 Node.js workflow, with build, lint and tests disabled for that call.
 See [download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
 
-All nine action packages collect source coverage in CI. Their `test:ci` scripts
-honor `CI_TEST_COVERAGE` so secondary runtime-matrix jobs can retain detailed
-tests without duplicate instrumentation. Isolated distribution checks do not
-collect coverage: the source test run owns that measurement.
+The Node test preset collects source coverage once and supplies native reporters.
+Callers preserve package-specific test selection and coverage scope through native
+arguments. Isolated distribution checks do not collect coverage.
+The preparation package retains a custom `test:ci` command because it must apply
+its temporary upstream parser patch before executing tests. Remove that command
+alongside the patch when the fixed converter is adopted.
 
 The publication workflow has no separate JavaScript package. Its implementation
 is tested through the publication action's Node.js CI; its workflow test verifies
@@ -81,7 +83,7 @@ actual inline script for rejected results. It uses the hosted runner's `yq`
 and the Node.js assertion library, with no npm installation.
 
 Test callers select the action directory. Coverage is enabled by default for
-all nine packages, with no report options in their workflow calls.
+all packages. Callers select native execution arguments where needed.
 The Node.js action discovers the packages' JUnit and LCOV outputs automatically.
 Callers do not configure report paths, publication destinations or comments.
 Test results are required for every package; enabled coverage is also required.
@@ -90,6 +92,15 @@ One outer `publish-ci-reports.yml` call publishes the results from all checks.
 CI runs on every pull request, including changes targeting another PR branch.
 
 ## Validation
+
+`make ci` fails on check errors and never applies audit or lint fixes. Commit
+regenerated distributions before its freshness check. `make deps-audit` inspects
+advisories without modifying dependencies. Fixture and action dependencies remain
+independent. Common's shared distribution workflow rebuilds once on the host,
+then tests the committed bundle on both host and container. The isolated tester
+uses `test` unless a distinct `test:distribution` suite is declared.
+
+For focused checks:
 
 ```sh
 npm ci --ignore-scripts --prefix actions/quality/prepare-ci-reports
@@ -138,8 +149,11 @@ actions/{action-name}/
 ## Development Workflow
 
 ```bash
-make lint        # Run Super Linter (dockerized)
-make lint-fix    # Run Super Linter with autofix enabled
+make setup       # Install locked action dependencies
+make test        # Run source tests
+make build       # Regenerate action distributions
+make ci          # Install, test, verify committed distributions and lint
+make lint-fix    # Explicitly apply lint fixes
 gh act -W .github/workflows/<workflow>.yml  # Exercise workflows locally when needed
 ```
 

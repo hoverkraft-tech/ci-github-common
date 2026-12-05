@@ -30,7 +30,7 @@ tests. Existing CI must check bundle consistency before merging.
 
 ### Configure a repository
 
-1. Each package needs a lockfile and build and check:dist scripts. Defaults use Node.js 24,
+1. Each package needs an action manifest, a lockfile and a build script. Defaults use Node.js 24,
    `npm ci --ignore-scripts`, `npm run build`, and `dist/index.js` plus `dist/licenses.txt`.
    For pnpm workspaces, select the root working directory, commit pnpm-lock.yaml
    and pin packageManager in the root package.json. Shared ci-github-nodejs actions
@@ -73,7 +73,7 @@ Required files must exist in every resolved output directory. Keep the patterns
 and max-artifact-size limit identical in both callers.
 
 By default, discover root and `actions/**` packages declaring the selected build
-script and check:dist. Override working-directories with newline-separated
+script and an adjacent action manifest. Override working-directories with newline-separated
 literal directories or glob patterns (`*`, `**`, `?`). Literal directories explicitly
 define the allowlist; glob matches must declare both scripts. No matches is a
 successful no-op. Dependency, generated and hidden directories are excluded.
@@ -100,7 +100,7 @@ both callers. For example, the Hoverkraft callers add their own App:
 
 ```yaml
 pull-request-authors: |
-  ["dependabot", "renovate", {"login":"hoverkraft-bot[bot]","id":128996893,"branch-prefix":"renovate/"}]
+  ["dependabot", "renovate", "hoverkraft"]
 ```
 
 Verify an account's ID with `gh api 'users/ACCOUNT_LOGIN' --jq .id`. Custom rules
@@ -187,7 +187,7 @@ on:
 permissions: {}
 jobs:
   action-distributions:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/action-distributions.yml@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/action-distributions.yml@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
     permissions:
       actions: read
       contents: read
@@ -196,7 +196,7 @@ jobs:
       # GitHub App private key, passed only by the trusted workflow_run caller.
       github-app-key: ""
     with:
-      # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages declaring build and check:dist scripts.
+      # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.
       working-directories: ""
 
       # Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.
@@ -211,7 +211,7 @@ jobs:
         index.js
         licenses.txt
 
-      # JSON array of dependabot or renovate presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
+      # JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
       # Default: `["dependabot","renovate"]`
       pull-request-authors: '["dependabot","renovate"]'
 
@@ -256,10 +256,10 @@ jobs:
 
 | **Input**                  | **Description**                                                                                                                                                                                            | **Required** | **Type**    | **Default**                                                                                       |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------- | ------------------------------------------------------------------------------------------------- |
-| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages declaring build and check:dist scripts.                                            | **false**    | **string**  | -                                                                                                 |
+| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.                                        | **false**    | **string**  | -                                                                                                 |
 | **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping. | **false**    | **string**  | `dist`                                                                                            |
 | **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                          | **false**    | **string**  | <!-- textlint-disable --><pre lang="text">index.js&#13;licenses.txt</pre><!-- textlint-enable --> |
-| **`pull-request-authors`** | JSON array of dependabot or renovate presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                              | **false**    | **string**  | `["dependabot","renovate"]`                                                                       |
+| **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                  | **false**    | **string**  | `["dependabot","renovate"]`                                                                       |
 | **`artifact-name`**        | Artifact name prefix shared by build and commit. The run attempt is appended automatically.                                                                                                                | **false**    | **string**  | `action-distributions`                                                                            |
 | **`node-version`**         | Node.js version used for dependency installation and the build script.                                                                                                                                     | **false**    | **string**  | `24`                                                                                              |
 | **`build-script`**         | Package script name to run after a locked dependency installation.                                                                                                                                         | **false**    | **string**  | `build`                                                                                           |

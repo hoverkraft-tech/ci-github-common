@@ -9,7 +9,7 @@ permissions: {}
 jobs:
   security:
     name: Security checks
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@a52b36c38477c7e8419c6e8ac582bc51df906228 # PR #624 (unreleased)
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@133df96fa31a002107174959beafa09808597051 # PR #624 (unreleased)
     permissions: &nodejs-ci-permissions
       actions: read
       contents: read
@@ -22,14 +22,17 @@ jobs:
       test: ""
       code-ql: '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}'
   test-bundled-actions:
+    name: Verify committed action distributions
     permissions:
       actions: read
       contents: read
     uses: $/.github/workflows/test-action-distributions.yml
-  test-action-distributions:
+  test-action-distribution-maintenance:
+    name: Test distribution maintenance
     permissions: *nodejs-ci-permissions
     uses: $/.github/workflows/__test-action-distributions.yml
-  test-action-test-action-distribution:
+  test-action-distribution-isolation:
+    name: Test distribution isolation
     permissions: *nodejs-ci-permissions
     uses: $/.github/workflows/__test-action-test-action-distribution.yml
   lint:
