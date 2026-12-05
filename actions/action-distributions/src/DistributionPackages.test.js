@@ -3,16 +3,24 @@ import { test } from "node:test";
 import { DistributionOptions } from "./DistributionOptions.js";
 import { DistributionPackages } from "./DistributionPackages.js";
 
-function fixture(packages, options = {}) {
+function fixture(packages, options = {}, actions = Object.keys(packages)) {
 	const requests = [];
 	const tree = {
 		truncated: false,
-		tree: Object.keys(packages).map((directory) => ({
-			path: directory === "." ? "package.json" : `${directory}/package.json`,
-			type: "blob",
-			mode: "100644",
-			sha: directory,
-		})),
+		tree: Object.keys(packages)
+			.map((directory) => ({
+				path: directory === "." ? "package.json" : `${directory}/package.json`,
+				type: "blob",
+				mode: "100644",
+				sha: directory,
+			}))
+			.concat(
+				actions.map((directory) => ({
+					path: directory === "." ? "action.yml" : `${directory}/action.yml`,
+					type: "blob",
+					mode: "100644",
+				})),
+			),
 	};
 	const github = {
 		rest: {
@@ -42,7 +50,7 @@ function fixture(packages, options = {}) {
 		),
 	};
 }
-const bundled = { scripts: { build: "build", "check:dist": "check" } };
+const bundled = { scripts: { build: "build" } };
 
 test("discovers nested action packages, excludes installed/generated manifests and non-bundled packages", async () => {
 	const { packages, requests } = fixture({
@@ -52,7 +60,7 @@ test("discovers nested action packages, excludes installed/generated manifests a
 		"actions/group/a/dist/dependency": bundled,
 		"actions/.hidden": bundled,
 		"tests/fixture": bundled,
-		".": { scripts: { build: "build" } },
+		".": { scripts: { test: "test" } },
 		"actions/plain": { scripts: { test: "test" } },
 	});
 	assert.deepEqual(await packages.discover("revision"), [
@@ -67,6 +75,13 @@ test("discovers a standalone root action", async () => {
 		await fixture({ ".": bundled }).packages.discover("revision"),
 		["."],
 	);
+});
+
+test("default discovery excludes application builds without an action manifest", async () => {
+	const { packages } = fixture({ ".": bundled, "actions/a": bundled }, {}, [
+		"actions/a",
+	]);
+	assert.deepEqual(await packages.discover("revision"), ["actions/a"]);
 });
 
 for (const outputDirectory of [
@@ -121,7 +136,7 @@ test("no eligible packages yields an empty matrix", async () => {
 
 test("discovery honors a configured build script", async () => {
 	const { packages } = fixture(
-		{ "actions/a": { scripts: { bundle: "bundle", "check:dist": "check" } } },
+		{ "actions/a": { scripts: { bundle: "bundle" } } },
 		{ buildScript: "bundle" },
 	);
 	assert.deepEqual(await packages.discover("revision"), ["actions/a"]);

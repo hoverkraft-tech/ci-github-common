@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
-import sarifFormatter from "@microsoft/eslint-formatter-sarif";
+import eslintFormatter from "eslint-formatter-rdjson";
 import { SourcePaths } from "./SourcePaths.js";
 
 export class LintReports {
@@ -22,8 +22,8 @@ export class LintReports {
 			selector.format ||
 			(input.trimStart().startsWith("<") ? "checkstyle" : "sarif");
 		if (input.trimStart().startsWith("[")) {
-			input = sarifFormatter(JSON.parse(input), { rulesMeta: {} });
-			format = "sarif";
+			input = eslintFormatter(JSON.parse(input), { rulesMeta: {} });
+			format = "rdjson";
 		}
 		const isAstro =
 			path.basename(file).includes("astro") &&

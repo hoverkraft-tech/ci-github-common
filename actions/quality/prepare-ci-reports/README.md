@@ -104,7 +104,7 @@ prebuilt source must match the workflow commit.
 | Evidence | Supported inputs                                                                                             | Maintained conversion                                         |
 | -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------- |
 | Tests    | JUnit, CTRF, Jest/Vitest JSON                                                                                | JUnit-to-CTRF, Jest JUnit reporter and CTRF schema validation |
-| Lint     | SARIF, Checkstyle, ESLint JSON, named Reviewdog formats                                                      | Reviewdog and Microsoft's ESLint SARIF formatter              |
+| Lint     | SARIF, Checkstyle, ESLint JSON, named Reviewdog formats                                                      | Reviewdog and its ESLint RDJSON formatter                     |
 | Coverage | Cobertura, LCOV, Clover and ReportGenerator-supported coverage XML; Istanbul JSON or Jest/Vitest coverageMap | ReportGenerator and Istanbul                                  |
 
 Astro diagnostics use a Reviewdog errorformat. The native Super-Linter Markdown

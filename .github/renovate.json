@@ -4,7 +4,7 @@
 	"gitIgnoredAuthors": [
 		"128996893+hoverkraft-bot[bot]@users.noreply.github.com"
 	],
-	"enabledManagers": ["github-actions"],
+	"enabledManagers": ["github-actions", "custom.regex"],
 	"semanticCommits": "enabled",
 	"semanticCommitType": "build",
 	"minimumReleaseAge": "7 days",
@@ -21,6 +21,26 @@
 			"matchDatasources": ["docker"],
 			"matchDepTypes": ["docker"],
 			"enabled": true
+		},
+		{
+			"description": "Update the default Node.js image for distribution tests.",
+			"matchManagers": ["custom.regex"],
+			"matchPackageNames": ["node"],
+			"enabled": true
+		}
+	],
+	"customManagers": [
+		{
+			"customType": "regex",
+			"managerFilePatterns": [
+				"/^\\.github/workflows/test-action-distributions\\.yml$/"
+			],
+			"matchStrings": [
+				"default: \"(?<depName>node):(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""
+			],
+			"datasourceTemplate": "docker",
+			"versioningTemplate": "docker",
+			"autoReplaceStringTemplate": "default: \"{{{depName}}}:{{{newValue}}}{{#if newDigest}}@{{{newDigest}}}{{/if}}\""
 		}
 	]
 }

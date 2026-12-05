@@ -15,7 +15,7 @@ function fixture(t) {
 	fs.mkdirSync(temporary);
 	fs.writeFileSync(
 		path.join(workspace, "package.json"),
-		JSON.stringify({ scripts: { "test:distribution": "node contract.cjs" } }),
+		JSON.stringify({ scripts: { test: "node contract.cjs" } }),
 	);
 	fs.writeFileSync(
 		path.join(workspace, "contract.cjs"),
@@ -39,8 +39,12 @@ function fixture(t) {
 	return {
 		workspace,
 		temporary,
-		run: () =>
-			run.run({ workingDirectory: workspace, temporaryDirectory: temporary }),
+		run: (runScriptCommand = "npm run") =>
+			run.run({
+				workingDirectory: workspace,
+				temporaryDirectory: temporary,
+				runScriptCommand,
+			}),
 	};
 }
 
@@ -48,6 +52,17 @@ test("executes the package's contracts against only the copied bundle and cleans
 	const { run, temporary } = fixture(t);
 	await run();
 	assert.deepEqual(fs.readdirSync(temporary), []);
+});
+
+test("a dedicated distribution script takes precedence over source tests", async (t) => {
+	const { workspace, run } = fixture(t);
+	fs.writeFileSync(
+		path.join(workspace, "package.json"),
+		JSON.stringify({
+			scripts: { test: "exit 1", "test:distribution": "node contract.cjs" },
+		}),
+	);
+	await run();
 });
 
 test("missing bundled dependencies fail even when installed beside source; cleanup still runs", async (t) => {
@@ -71,6 +86,12 @@ test("contract failures propagate", async (t) => {
 	const { workspace, run, temporary } = fixture(t);
 	fs.writeFileSync(path.join(workspace, "dist/index.js"), "exports.value = 0;");
 	await assert.rejects(run(), /AssertionError/);
+	assert.deepEqual(fs.readdirSync(temporary), []);
+});
+
+test("an unavailable package manager fails without falling back to npm; cleanup still runs", async (t) => {
+	const { run, temporary } = fixture(t);
+	await assert.rejects(run("missing-package-manager"), /ENOENT/);
 	assert.deepEqual(fs.readdirSync(temporary), []);
 });
 

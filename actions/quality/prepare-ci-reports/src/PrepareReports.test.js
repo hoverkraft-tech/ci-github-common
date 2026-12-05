@@ -7,7 +7,7 @@ import { describe, it } from "node:test";
 const { PrepareReports } = await import(
 	process.env.ACTION_ENTRYPOINT || "./index.js"
 );
-function createPreparationFixture(t) {
+function createPreparationFixture(t, exec) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "prepare-reports-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
 	const directory = path.join(root, "reports");
@@ -19,6 +19,7 @@ function createPreparationFixture(t) {
 	);
 	const outputs = {};
 	const action = new PrepareReports({
+		exec,
 		core: {
 			setOutput: (key, value) => {
 				outputs[key] = value;
@@ -41,6 +42,66 @@ function createPreparationFixture(t) {
 }
 
 describe("PrepareReports", () => {
+	it("ESLint diagnostics preserve severity and repository-relative locations", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t, {
+			getExecOutput: async (_command, _args, { input }) => ({
+				stdout: input.toString(),
+			}),
+		});
+		const source = path.join(fixture.root, "app", "source.js");
+		fs.writeFileSync(
+			path.join(fixture.directory, "eslint.json"),
+			JSON.stringify([
+				{
+					filePath: source,
+					source: fs.readFileSync(source, "utf8"),
+					messages: [
+						{
+							ruleId: "no-unused-vars",
+							severity: 2,
+							message: "Unused variable",
+							line: 1,
+							column: 14,
+						},
+						{
+							ruleId: "semi",
+							severity: 1,
+							message: "Extra semicolon",
+							line: 1,
+							column: 25,
+						},
+					],
+				},
+			]),
+		);
+
+		// Act
+		const { root, bundle } = await fixture.action.prepare({
+			...fixture.options,
+			definition: JSON.stringify({ name: "Lint", reports: [{ kind: "lint" }] }),
+		});
+		await fixture.action.finish(root, "skipped");
+
+		// Assert
+		assert.deepEqual(bundle.errors, []);
+		assert.equal(bundle.reports[0].issues, 2);
+		assert.equal(fixture.outputs.failed, true);
+		const { diagnostics } = JSON.parse(
+			fs.readFileSync(path.join(root, bundle.reports[0].file)),
+		);
+		assert.deepEqual(
+			diagnostics.map(({ severity }) => severity),
+			["ERROR", "WARNING"],
+		);
+		assert.equal(diagnostics[0].location.path, "app/source.js");
+		assert.deepEqual(diagnostics[0].location.range.start, {
+			line: 1,
+			column: 14,
+		});
+		assert.equal(diagnostics[0].code.value, "no-unused-vars");
+	});
+
 	for (const rootTag of ["testsuite", "testsuites"])
 		it(`native ${rootTag} failures remain valid evidence and fail the producer`, async (t) => {
 			// Arrange

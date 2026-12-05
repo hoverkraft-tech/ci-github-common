@@ -1,6 +1,12 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 
 const AUTHOR_PRESETS = {
+	hoverkraft: {
+		login: "hoverkraft-bot[bot]",
+		id: 128996893,
+		"branch-prefix": "renovate/",
+	},
 	dependabot: {
 		login: "dependabot[bot]",
 		id: 49699333,
@@ -18,15 +24,8 @@ class DistributionOptions {
 	constructor(options = {}) {
 		this.directories = this.lines(options.workingDirectories ?? "");
 		this.outputDirectories = this.lines(options.outputDirectory ?? "dist");
-		this.installCommand = this.command(
-			options.installCommand ?? "npm ci --no-audit --no-fund",
-		);
-		this.runScriptCommand = this.command(options.runScriptCommand ?? "npm run");
-		this.ignoreScripts = options.ignoreScripts ?? "true";
 		this.maxBytes = Number(options.maxArtifactSize ?? 20) * 1024 * 1024;
-		this.requiredFiles = this.lines(
-			options.requiredFiles ?? "index.js\nlicenses.txt",
-		);
+		this.requiredFiles = this.lines(options.requiredFiles ?? "index.js");
 		this.buildScript = options.buildScript ?? "build";
 		this.artifactName = options.artifactName ?? "action-distributions";
 		this.commitMessage =
@@ -60,10 +59,6 @@ class DistributionOptions {
 		);
 		this.validateOutputDirectories(this.outputDirectories);
 		assert(
-			["true", "false"].includes(this.ignoreScripts),
-			"Invalid ignore-scripts value",
-		);
-		assert(
 			Number.isSafeInteger(this.maxBytes / 1024 / 1024) &&
 				this.maxBytes >= 1024 * 1024 &&
 				this.maxBytes <= 128 * 1024 * 1024,
@@ -87,19 +82,6 @@ class DistributionOptions {
 				!/[\r\n]/.test(this.commitMessage),
 			"Expected a single-line commit headline",
 		);
-	}
-
-	command(value) {
-		assert(
-			typeof value === "string" && value.trim(),
-			"Expected a package command",
-		);
-		const parts = value.trim().split(/\s+/);
-		assert(
-			parts.every((part) => /^[a-zA-Z0-9_./=:-]+$/.test(part)),
-			"Expected command arguments without shell syntax",
-		);
-		return parts;
 	}
 
 	lines(value) {
@@ -186,8 +168,13 @@ class DistributionOptions {
 		);
 	}
 
-	artifact(attempt) {
-		return `${this.artifactName}-${attempt}`;
+	artifact(attempt, directory) {
+		assert(
+			/^[1-9]\d*$/.test(String(attempt)),
+			"Expected a positive run attempt",
+		);
+		const key = createHash("sha256").update(directory).digest("hex");
+		return `${this.artifactName}-${attempt}-${key}`;
 	}
 
 	headline(author) {
@@ -200,9 +187,6 @@ class DistributionOptions {
 		return {
 			workingDirectories: process.env.WORKING_DIRECTORIES,
 			outputDirectory: process.env.OUTPUT_DIRECTORY,
-			installCommand: process.env.INSTALL_COMMAND,
-			runScriptCommand: process.env.RUN_SCRIPT_COMMAND,
-			ignoreScripts: process.env.IGNORE_SCRIPTS,
 			maxArtifactSize: process.env.MAX_ARTIFACT_SIZE,
 			requiredFiles: process.env.REQUIRED_FILES,
 			pullRequestAuthors: process.env.PULL_REQUEST_AUTHORS,

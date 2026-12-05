@@ -1,8 +1,6 @@
 import fs from "node:fs";
 import { validate } from "ctrf";
 import { XMLValidator } from "fast-xml-parser";
-// FIXME: remove the dependency patch when the JUnit root-layout fix is released:
-// https://github.com/ctrf-io/junit-to-ctrf/pull/93
 import { convertJUnitToCTRFReport } from "junit-to-ctrf";
 import { JestReport } from "./JestReport.js";
 import { SourcePaths } from "./SourcePaths.js";

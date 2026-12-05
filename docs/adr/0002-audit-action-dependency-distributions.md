@@ -1,6 +1,6 @@
 # ADR 0002: Distribute and maintain action-owned dependencies
 
-- Status: Accepted
+- Status: Accepted; package discovery, test-script requirements and distribution rebuilding superseded by [ADR 0005](0005-action-development-contract.md)
 - Date: 2026-11-08
 - Updated: 2026-11-09
 - Related: [CI optimization issue](https://github.com/cloud-native-aixmarseille/pleey/issues/475)
