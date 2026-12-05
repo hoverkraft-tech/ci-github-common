@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,17 +28,18 @@ class ActionDistributions {
 		this.fullName = `${this.repo.owner}/${this.repo.repo}`;
 	}
 
-	async run(operation, { workspace, artifactPath } = {}) {
+	async run(
+		operation,
+		{ workspace, artifactPath, attempt = process.env.GITHUB_RUN_ATTEMPT } = {},
+	) {
 		switch (operation) {
 			case "discover": {
 				const packages = await this.packages(this.context.sha);
 				this.core.setOutput("working-directories", JSON.stringify(packages));
 				return;
 			}
-			case "prepare-build":
-				return this.prepareBuild();
-			case "build":
-				return this.build({ workspace, output: artifactPath });
+			case "collect":
+				return this.collect({ workspace, output: artifactPath, attempt });
 			case "prepare-commit":
 				return this.prepare();
 			case "commit":
@@ -102,70 +102,40 @@ class ActionDistributions {
 		return data.commit.message.split(/\r?\n/).includes(GENERATED_BY);
 	}
 
-	async buildSource() {
-		const { pull_request: original, sender } = this.context.payload;
-		if (this.context.eventName !== "pull_request") return null;
-		const { data: pr } = await this.github.rest.pulls.get({
-			...this.repo,
-			pull_number: original.number,
-		});
-		if (
-			!this.eligible(pr, original.head.sha, original.head.ref, sender) ||
-			(await this.generatedHead(pr.head.sha))
-		)
-			return null;
-		const packages = await this.affectedPackages(pr);
-		return packages.length ? { pr, packages } : null;
-	}
-
-	async prepareBuild() {
-		const source = await this.buildSource();
-		if (source) {
-			this.core.setOutput("head-sha", source.pr.head.sha);
-			this.core.setOutput(
-				"working-directories",
-				JSON.stringify(source.packages),
-			);
-		}
-	}
-
-	async build({ workspace, output, execute = execFileSync }) {
-		const source = await this.buildSource();
-		if (!source) return;
-		const { packages } = source;
+	async collect({ workspace, output, attempt }) {
+		const [directory] = this.options.directories;
+		assert(
+			this.options.directories.length === 1 && !/[*?]/.test(directory),
+			"Collection requires one literal working directory",
+		);
+		await this.outputs.resolve(
+			this.context.payload.pull_request?.base.sha ?? this.context.sha,
+			[directory],
+		);
 		const files = [];
-		for (const directory of packages) {
-			const cwd = path.join(workspace, directory);
-			const [installer, ...installArgs] = this.options.installCommand;
-			if (this.options.ignoreScripts === "true")
-				installArgs.push("--ignore-scripts");
-			execute(installer, installArgs, { cwd, stdio: "inherit" });
-			const [runner, ...runArgs] = this.options.runScriptCommand;
-			execute(runner, [...runArgs, this.options.buildScript], {
-				cwd,
-				stdio: "inherit",
-			});
-			for (const outputPath of this.outputs.paths(directory))
-				this.collect(workspace, outputPath, files);
-		}
+		for (const outputPath of this.outputs.paths(directory))
+			this.collectFiles(workspace, outputPath, files);
 		const payload = JSON.stringify(files);
 		assert(
 			Buffer.byteLength(payload) <= this.options.maxBytes,
 			"Distribution artifact exceeds size limit",
 		);
-		fs.mkdirSync(path.dirname(output), { recursive: true });
-		fs.writeFileSync(output, payload);
-		this.readPayload(output, packages);
-		this.core.setOutput("built", "true");
+		const name = this.options.artifact(attempt, directory);
+		const filename = path.join(output, `${name}.json`);
+		fs.mkdirSync(output, { recursive: true });
+		fs.writeFileSync(filename, payload);
+		this.readPayload(filename, [directory]);
+		this.core.setOutput("artifact-name", name);
+		this.core.setOutput("artifact-path", filename);
 	}
 
-	collect(workspace, relative, files) {
+	collectFiles(workspace, relative, files) {
 		const absolute = path.join(workspace, relative);
 		const stat = fs.lstatSync(absolute);
 		assert(!stat.isSymbolicLink(), "Distribution symlinks are unsupported");
 		if (stat.isDirectory()) {
 			for (const name of fs.readdirSync(absolute).sort())
-				this.collect(workspace, `${relative}/${name}`, files);
+				this.collectFiles(workspace, `${relative}/${name}`, files);
 			return;
 		}
 		assert(stat.isFile(), "Expected a regular distribution file");
@@ -188,7 +158,8 @@ class ActionDistributions {
 			run_id: event.id,
 		});
 		if (
-			run.conclusion !== "success" ||
+			run.status !== "completed" ||
+			!["success", "failure"].includes(run.conclusion) ||
 			run.event !== "pull_request" ||
 			run.head_repository?.full_name !== this.fullName ||
 			!run.head_branch ||
@@ -221,7 +192,7 @@ class ActionDistributions {
 	async prepare() {
 		const source = await this.source();
 		if (!source) return;
-		const { run } = source;
+		const { run, packages } = source;
 		const artifacts = await this.github.paginate(
 			this.github.rest.actions.listWorkflowRunArtifacts,
 			{
@@ -230,20 +201,28 @@ class ActionDistributions {
 				per_page: 100,
 			},
 		);
-		const matching = artifacts.filter(
-			(artifact) => artifact.name === this.options.artifact(run.run_attempt),
-		);
-		assert.equal(
-			matching.length,
-			1,
-			"Expected one distribution artifact for this attempt",
-		);
+		const matching = packages.map((directory) => {
+			const name = this.options.artifact(run.run_attempt, directory);
+			const found = artifacts.filter((artifact) => artifact.name === name);
+			assert.equal(
+				found.length,
+				1,
+				`Expected one distribution artifact for ${directory} in this attempt; rerun all CI jobs`,
+			);
+			return found[0];
+		});
 		assert(
-			!matching[0].expired &&
-				matching[0].size_in_bytes <= this.options.maxBytes,
+			matching.every((artifact) => !artifact.expired) &&
+				matching.reduce(
+					(bytes, artifact) => bytes + artifact.size_in_bytes,
+					0,
+				) <= this.options.maxBytes,
 			"Artifact expired or too large",
 		);
-		this.core.setOutput("artifact-id", matching[0].id);
+		this.core.setOutput(
+			"artifact-ids",
+			matching.map((artifact) => artifact.id).join(","),
+		);
 	}
 
 	readPayload(filename, packages) {
@@ -301,8 +280,21 @@ class ActionDistributions {
 		return files;
 	}
 
-	async changes(source, filename) {
-		const files = this.readPayload(filename, source.packages);
+	async changes(source, artifactPath) {
+		let bytes = 0;
+		const files = source.packages.flatMap((directory) => {
+			const filename = path.join(
+				artifactPath,
+				`${this.options.artifact(source.run.run_attempt, directory)}.json`,
+			);
+			bytes += fs.statSync(filename).size;
+			assert(
+				bytes <= this.options.maxBytes,
+				"Distribution artifacts exceed size limit",
+			);
+			return this.readPayload(filename, [directory]);
+		});
+		assert(files.length <= 1000, "Invalid distribution file count");
 		const { data: tree } = await this.github.rest.git.getTree({
 			...this.repo,
 			tree_sha: source.pr.head.sha,

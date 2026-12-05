@@ -2,7 +2,7 @@ name: Internal - Commit action distributions
 
 on: # zizmor: ignore[dangerous-triggers] Trusted writer validates origin, actor, PR head and paths; it never executes PR code.
   workflow_run:
-    workflows: [Internal - Rebuild action distributions]
+    workflows: [Internal - Pull request - Continuous Integration]
     types: [completed]
 
 permissions: {}
@@ -16,7 +16,7 @@ jobs:
       pull-requests: read
     with:
       pull-request-authors: |
-        ["dependabot", "renovate", {"login":"hoverkraft-bot[bot]","id":128996893,"branch-prefix":"renovate/"}]
+        ["dependabot", "renovate", "hoverkraft"]
       github-app-client-id: ${{ vars.CI_BOT_APP_CLIENT_ID }}
     secrets:
       github-app-key: ${{ secrets.CI_BOT_APP_PRIVATE_KEY }}

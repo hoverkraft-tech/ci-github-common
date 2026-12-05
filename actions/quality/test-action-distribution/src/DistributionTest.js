@@ -18,9 +18,13 @@ class DistributionTest {
 		const manifest = JSON.parse(
 			fs.readFileSync(path.join(cwd, "package.json"), "utf8"),
 		);
+		const script = Object.hasOwn(manifest.scripts || {}, "test:distribution")
+			? "test:distribution"
+			: "test";
 		assert(
-			manifest.scripts?.["test:distribution"]?.trim(),
-			"Expected a test:distribution script that loads ACTION_ENTRYPOINT",
+			typeof manifest.scripts?.[script] === "string" &&
+				manifest.scripts[script].trim(),
+			"Expected a test or test:distribution script that loads ACTION_ENTRYPOINT",
 		);
 		assert(
 			!path.isAbsolute(outputDirectory) &&
@@ -41,7 +45,7 @@ class DistributionTest {
 		try {
 			const distribution = path.join(temporary, "dist");
 			await this.io.cp(source, distribution, { recursive: true });
-			await this.exec.exec("npm", ["run", "test:distribution"], {
+			await this.exec.exec("npm", ["run", script], {
 				cwd,
 				env: {
 					...process.env,
