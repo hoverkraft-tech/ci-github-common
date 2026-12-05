@@ -8,3 +8,4 @@
 - [ADR 0003: Retry artifact consumption](adr/0003-retry-artifact-consumption.md)
 - [ADR 0004: Unified CI reporting](adr/0004-native-github-coverage.md)
 - [ADR 0005: Simplify action development commands](adr/0005-action-development-contract.md)
+- [ADR 0006: Reuse normal CI builds for distribution maintenance](adr/0006-reuse-ci-action-builds.md)

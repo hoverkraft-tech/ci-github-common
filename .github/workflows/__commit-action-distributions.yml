@@ -2,7 +2,7 @@ name: Internal - Commit action distributions
 
 on: # zizmor: ignore[dangerous-triggers] Trusted writer validates origin, actor, PR head and paths; it never executes PR code.
   workflow_run:
-    workflows: [Internal - Rebuild action distributions]
+    workflows: [Internal - Pull request - Continuous Integration]
     types: [completed]
 
 permissions: {}

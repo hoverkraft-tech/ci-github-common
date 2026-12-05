@@ -13,7 +13,8 @@
 # use development dependencies; the bundle must include its runtime dependencies.
 #
 # The host job rebuilds once and rejects modified, staged, deleted or untracked
-# output. Both environments test the committed distribution in isolation.
+# output. On PRs it first uploads built output for the isolated writer.
+# Both environments test the committed distribution in isolation.
 # Dependency lifecycle scripts are disabled during installation. This workflow
 # never writes commits. Run source tests with the Node.js continuous-integration
 # workflow, and keep action integration tests and repository security checks in CI.
@@ -71,6 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ inputs.node-version }}
@@ -81,13 +83,23 @@ jobs:
       - name: Install locked dependencies
         working-directory: ${{ matrix.directory }}
         run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build action distribution
+        if: matrix.environment == 'host'
+        working-directory: ${{ matrix.directory }}
+        run: npm run build
+      - name: Collect built action distribution
+        if: matrix.environment == 'host' && github.event_name == 'pull_request'
+        uses: $/actions/action-distributions
+        with:
+          operation: collect
+          working-directories: ${{ matrix.directory }}
+          output-directory: ${{ inputs.output-directory }}
       - name: Verify the checked-in distribution
         if: matrix.environment == 'host'
         working-directory: ${{ matrix.directory }}
         env:
           OUTPUT_DIRECTORY: ${{ inputs.output-directory }}
         run: |
-          npm run build
           changes=$(git status --porcelain --untracked-files=all -- "$OUTPUT_DIRECTORY")
           if [ -n "$changes" ]; then
             printf '%s\n' "$changes"

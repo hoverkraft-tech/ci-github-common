@@ -23,15 +23,15 @@
 
 ## Overview
 
-Discover, build or commit generated Node.js action distributions using validated PR policy.
-The [reusable workflow](../../.github/workflows/action-distributions.md) handles
-runner setup, artifacts, App tokens and event routing; use it for repository setup.
+Collect already-built Node.js action distributions or commit them using validated PR policy.
+Normal CI calls `collect` after a successful build, before checking committed output.
+It uploads one artifact per package and run attempt, using actions/upload-artifact.
+Collection never installs dependencies or executes package scripts.
 
-This composite action owns the build and publication logic. Its
-operations are `discover`, `prepare-build`, `build`, `prepare-commit` and `commit`. Preparation
-validates the originating event and selects affected packages before execution.
-Build operations require a read-only PR job. Commit operations require a trusted
-default-branch workflow_run job and never execute or check out PR code.
+The [reusable workflow](../../.github/workflows/action-distributions.md) owns the
+trusted writer: it validates the originating CI run, downloads affected packages
+and commits their output together. It never checks out or executes PR code.
+`discover` exposes package discovery for workflows that need it.
 
 <!-- overview:end -->
 <!-- usage:start -->
@@ -39,13 +39,13 @@ default-branch workflow_run job and never execute or check out PR code.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
+- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
   with:
-    # Operation to execute (discover, prepare-build, build, prepare-commit or commit).
+    # Operation to execute (discover, collect, prepare-commit or commit).
     # This input is required.
     operation: ""
 
-    # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.
+    # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script. Collection requires one literal directory.
     working-directories: ""
 
     # Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.
@@ -53,38 +53,26 @@ default-branch workflow_run job and never execute or check out PR code.
     output-directory: dist
 
     # Newline-separated files required in every generated directory. Empty accepts any nonempty output.
-    # Default: `index.js
-    # licenses.txt
-    # `
-    required-files: |
-      index.js
-      licenses.txt
+    # Default: `index.js`
+    required-files: index.js
 
     # JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
     # Default: `["dependabot","renovate"]`
     pull-request-authors: '["dependabot","renovate"]'
 
-    # Artifact name prefix. The run attempt is appended automatically. Use the same value for build and commit.
+    # Artifact name prefix. Run attempt and package identity are appended automatically. Use the same value for collection and commit.
     # Default: `action-distributions`
     artifact-name: action-distributions
 
-    # Package script name to run after a locked dependency installation.
+    # Build script name used to discover eligible packages; this action never runs it.
     # Default: `build`
     build-script: build
 
-    # Locked install command from ci-github-nodejs/get-package-manager. The executable must already be installed; arguments are passed without a shell.
-    # Default: `npm ci --no-audit --no-fund`
-    install-command: npm ci --no-audit --no-fund
+    # Retention for uploaded artifacts, within the repository policy.
+    # Default: `1`
+    retention-days: "1"
 
-    # Script command from ci-github-nodejs/get-package-manager, used for every selected package without a shell.
-    # Default: `npm run`
-    run-script-command: npm run
-
-    # Disable install lifecycle scripts. Set false only in the read-only builder when the package requires approved hooks.
-    # Default: `true`
-    ignore-scripts: "true"
-
-    # Maximum serialized artifact size in MiB (integer from 1 to 128). Use the same limit for build and writer.
+    # Maximum serialized artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.
     # Default: `20`
     max-artifact-size: "20"
 
@@ -92,15 +80,15 @@ default-branch workflow_run job and never execute or check out PR code.
     # Default: `build: regenerate action distributions`
     commit-message: "build: regenerate action distributions"
 
-    # Absolute path of the exact PR head checkout, required for build.
+    # Absolute path of the exact PR head checkout, required for collection.
     # Default: `${{ github.workspace }}`
     workspace: ${{ github.workspace }}
 
-    # Absolute JSON artifact path to write for build or read for commit.
-    # Default: `${{ runner.temp }}/action-distributions/distributions.json`
-    artifact-path: ${{ runner.temp }}/action-distributions/distributions.json
+    # Directory for collected or downloaded JSON artifacts.
+    # Default: `${{ runner.temp }}/action-distributions`
+    artifact-path: ${{ runner.temp }}/action-distributions
 
-    # GitHub token for API calls. Use a read-only token for building and an App token only for committing.
+    # GitHub token for API calls. Use a read-only token for collection and an App token only for committing.
     # Default: `${{ github.token }}`
     github-token: ${{ github.token }}
 ```
@@ -110,23 +98,21 @@ default-branch workflow_run job and never execute or check out PR code.
 
 ## Inputs
 
-| **Input**                  | **Description**                                                                                                                                                                                            | **Required** | **Default**                                                                                       |
-| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------- |
-| **`operation`**            | Operation to execute (discover, prepare-build, build, prepare-commit or commit).                                                                                                                           | **true**     | -                                                                                                 |
-| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.                                        | **false**    | -                                                                                                 |
-| **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping. | **false**    | `dist`                                                                                            |
-| **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                          | **false**    | <!-- textlint-disable --><pre lang="text">index.js&#13;licenses.txt</pre><!-- textlint-enable --> |
-| **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                  | **false**    | `["dependabot","renovate"]`                                                                       |
-| **`artifact-name`**        | Artifact name prefix. The run attempt is appended automatically. Use the same value for build and commit.                                                                                                  | **false**    | `action-distributions`                                                                            |
-| **`build-script`**         | Package script name to run after a locked dependency installation.                                                                                                                                         | **false**    | `build`                                                                                           |
-| **`install-command`**      | Locked install command from ci-github-nodejs/get-package-manager. The executable must already be installed; arguments are passed without a shell.                                                          | **false**    | `npm ci --no-audit --no-fund`                                                                     |
-| **`run-script-command`**   | Script command from ci-github-nodejs/get-package-manager, used for every selected package without a shell.                                                                                                 | **false**    | `npm run`                                                                                         |
-| **`ignore-scripts`**       | Disable install lifecycle scripts. Set false only in the read-only builder when the package requires approved hooks.                                                                                       | **false**    | `true`                                                                                            |
-| **`max-artifact-size`**    | Maximum serialized artifact size in MiB (integer from 1 to 128). Use the same limit for build and writer.                                                                                                  | **false**    | `20`                                                                                              |
-| **`commit-message`**       | Single-line commit headline. Per-author suffixes and a loop-prevention body trailer are appended.                                                                                                          | **false**    | `build: regenerate action distributions`                                                          |
-| **`workspace`**            | Absolute path of the exact PR head checkout, required for build.                                                                                                                                           | **false**    | `${{ github.workspace }}`                                                                         |
-| **`artifact-path`**        | Absolute JSON artifact path to write for build or read for commit.                                                                                                                                         | **false**    | `${{ runner.temp }}/action-distributions/distributions.json`                                      |
-| **`github-token`**         | GitHub token for API calls. Use a read-only token for building and an App token only for committing.                                                                                                       | **false**    | `${{ github.token }}`                                                                             |
+| **Input**                  | **Description**                                                                                                                                                                                                | **Required** | **Default**                               |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------- |
+| **`operation`**            | Operation to execute (discover, collect, prepare-commit or commit).                                                                                                                                            | **true**     | -                                         |
+| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script. Collection requires one literal directory. | **false**    | -                                         |
+| **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.     | **false**    | `dist`                                    |
+| **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                              | **false**    | `index.js`                                |
+| **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                      | **false**    | `["dependabot","renovate"]`               |
+| **`artifact-name`**        | Artifact name prefix. Run attempt and package identity are appended automatically. Use the same value for collection and commit.                                                                               | **false**    | `action-distributions`                    |
+| **`build-script`**         | Build script name used to discover eligible packages; this action never runs it.                                                                                                                               | **false**    | `build`                                   |
+| **`retention-days`**       | Retention for uploaded artifacts, within the repository policy.                                                                                                                                                | **false**    | `1`                                       |
+| **`max-artifact-size`**    | Maximum serialized artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.                                                                             | **false**    | `20`                                      |
+| **`commit-message`**       | Single-line commit headline. Per-author suffixes and a loop-prevention body trailer are appended.                                                                                                              | **false**    | `build: regenerate action distributions`  |
+| **`workspace`**            | Absolute path of the exact PR head checkout, required for collection.                                                                                                                                          | **false**    | `${{ github.workspace }}`                 |
+| **`artifact-path`**        | Directory for collected or downloaded JSON artifacts.                                                                                                                                                          | **false**    | `${{ runner.temp }}/action-distributions` |
+| **`github-token`**         | GitHub token for API calls. Use a read-only token for collection and an App token only for committing.                                                                                                         | **false**    | `${{ github.token }}`                     |
 
 <!-- inputs:end -->
 <!-- secrets:start -->
@@ -135,12 +121,10 @@ default-branch workflow_run job and never execute or check out PR code.
 
 ## Outputs
 
-| **Output**                | **Description**                                                                                                           |
-| ------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **`working-directories`** | JSON array of package directories selected by discover or affected packages selected by prepare-build for an eligible PR. |
-| **`head-sha`**            | Eligible current PR head selected by prepare-build; empty when skipped.                                                   |
-| **`built`**               | Whether build produced a validated distribution artifact.                                                                 |
-| **`artifact-id`**         | Validated artifact selected by prepare-commit; empty when skipped.                                                        |
+| **Output**                | **Description**                                                                        |
+| ------------------------- | -------------------------------------------------------------------------------------- |
+| **`working-directories`** | JSON array of package directories selected by discover.                                |
+| **`artifact-ids`**        | Comma-separated validated artifact IDs selected by prepare-commit; empty when skipped. |
 
 <!-- outputs:end -->
 <!-- examples:start -->

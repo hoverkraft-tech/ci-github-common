@@ -37,7 +37,8 @@ NODE_OPTIONS, propagates test failures and removes temporary files. Tests may
 use development dependencies; the bundle must include its runtime dependencies.
 
 The host job rebuilds once and rejects modified, staged, deleted or untracked
-output. Both environments test the committed distribution in isolation.
+output. On PRs it first uploads built output for the isolated writer.
+Both environments test the committed distribution in isolation.
 Dependency lifecycle scripts are disabled during installation. This workflow
 never writes commits. Run source tests with the Node.js continuous-integration
 workflow, and keep action integration tests and repository security checks in CI.
@@ -60,7 +61,7 @@ on:
 permissions: {}
 jobs:
   test-action-distributions:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/test-action-distributions.yml@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/test-action-distributions.yml@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
     permissions:
       contents: read
     with:
