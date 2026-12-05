@@ -34,7 +34,7 @@ jobs:
             project: actions/create-and-merge-pull-request
           - job: test-action-discard-report-fixtures
             project: actions/quality/discard-report-fixtures
-          - job: test-action-distributions
+          - job: test-action-distribution-maintenance
             project: actions/action-distributions
           - job: test-action-download-artifact
             project: actions/download-artifact
@@ -46,7 +46,7 @@ jobs:
             project: actions/quality/prepare-ci-reports
           - job: test-action-publish-ci-reports
             project: actions/quality/publish-ci-reports
-          - job: test-action-test-action-distribution
+          - job: test-action-distribution-isolation
             project: actions/quality/test-action-distribution
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -6,7 +6,7 @@
 #
 # ### Configure a repository
 #
-# 1. Each package needs a lockfile and build and check:dist scripts. Defaults use Node.js 24,
+# 1. Each package needs an action manifest, a lockfile and a build script. Defaults use Node.js 24,
 #    `npm ci --ignore-scripts`, `npm run build`, and `dist/index.js` plus `dist/licenses.txt`.
 #    For pnpm workspaces, select the root working directory, commit pnpm-lock.yaml
 #    and pin packageManager in the root package.json. Shared ci-github-nodejs actions
@@ -49,7 +49,7 @@
 # and max-artifact-size limit identical in both callers.
 #
 # By default, discover root and `actions/**` packages declaring the selected build
-# script and check:dist. Override working-directories with newline-separated
+# script and an adjacent action manifest. Override working-directories with newline-separated
 # literal directories or glob patterns (`*`, `**`, `?`). Literal directories explicitly
 # define the allowlist; glob matches must declare both scripts. No matches is a
 # successful no-op. Dependency, generated and hidden directories are excluded.
@@ -76,7 +76,7 @@
 #
 # ```yaml
 # pull-request-authors: |
-#   ["dependabot", "renovate", {"login":"hoverkraft-bot[bot]","id":128996893,"branch-prefix":"renovate/"}]
+#   ["dependabot", "renovate", "hoverkraft"]
 # ```
 #
 # Verify an account's ID with `gh api 'users/ACCOUNT_LOGIN' --jq .id`. Custom rules
@@ -148,7 +148,7 @@ on:
   workflow_call:
     inputs:
       working-directories:
-        description: Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages declaring build and check:dist scripts.
+        description: Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.
         type: string
         default: ""
       output-directory:
@@ -162,7 +162,7 @@ on:
           index.js
           licenses.txt
       pull-request-authors:
-        description: JSON array of dependabot or renovate presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
+        description: JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.
         type: string
         default: '["dependabot","renovate"]'
       artifact-name:

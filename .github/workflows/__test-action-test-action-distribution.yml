@@ -43,7 +43,7 @@ jobs:
             const path = require('node:path');
             const directory = process.env.FIXTURE_PATH;
             await io.mkdirP(path.join(directory, 'dist'));
-            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ scripts: { 'test:distribution': 'node contract.cjs' } }));
+            fs.writeFileSync(path.join(directory, 'package.json'), JSON.stringify({ scripts: { test: 'node contract.cjs' } }));
             fs.writeFileSync(path.join(directory, 'dist/index.js'), 'exports.value = 42;');
             fs.writeFileSync(path.join(directory, 'contract.cjs'), 'require("node:assert/strict").equal(require(process.env.ACTION_ENTRYPOINT).value, 42);');
       - name: Act and assert - Run package-owned contract tests

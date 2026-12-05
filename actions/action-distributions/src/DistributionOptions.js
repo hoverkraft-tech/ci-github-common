@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 
 const AUTHOR_PRESETS = {
+	hoverkraft: {
+		login: "hoverkraft-bot[bot]",
+		id: 128996893,
+		"branch-prefix": "renovate/",
+	},
 	dependabot: {
 		login: "dependabot[bot]",
 		id: 49699333,

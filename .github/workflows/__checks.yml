@@ -23,14 +23,17 @@ jobs:
       test: ""
       code-ql: '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}'
   test-bundled-actions:
+    name: Verify committed action distributions
     permissions:
       actions: read
       contents: read
     uses: $/.github/workflows/test-action-distributions.yml
-  test-action-distributions:
+  test-action-distribution-maintenance:
+    name: Test distribution maintenance
     permissions: *nodejs-ci-permissions
     uses: $/.github/workflows/__test-action-distributions.yml
-  test-action-test-action-distribution:
+  test-action-distribution-isolation:
+    name: Test distribution isolation
     permissions: *nodejs-ci-permissions
     uses: $/.github/workflows/__test-action-test-action-distribution.yml
   lint:

@@ -25,17 +25,19 @@
 Discover bundled Node.js actions and validate each checked-in distribution on a
 host runner and in a Node.js container. Requires contents: read only.
 
-Packages at the root or under actions/ are discovered when they declare build
-and check:dist scripts. Override working-directories with newline-separated
+Packages at the root or under actions/ are discovered from their action manifest
+and build script. Override working-directories with newline-separated
 literal directories or glob patterns (`*`, `**`, `?`). An empty result skips testing.
 
-Each package must commit its npm lockfile and declare test:distribution. That
-script runs package-owned contract tests which load process.env.ACTION_ENTRYPOINT.
+Each package must commit its npm lockfile and declare a test script. An optional
+test:distribution script selects a different suite. Contract tests load
+process.env.ACTION_ENTRYPOINT.
 The shared test action supplies an isolated dist/index.js, clears NODE_PATH and
 NODE_OPTIONS, propagates test failures and removes temporary files. Tests may
 use development dependencies; the bundle must include its runtime dependencies.
 
-check:dist must rebuild the distribution and reject modified or untracked output.
+The host job rebuilds once and rejects modified, staged, deleted or untracked
+output. Both environments test the committed distribution in isolation.
 Dependency lifecycle scripts are disabled during installation. This workflow
 never writes commits. Run source tests with the Node.js continuous-integration
 workflow, and keep action integration tests and repository security checks in CI.
@@ -58,18 +60,18 @@ on:
 permissions: {}
 jobs:
   test-action-distributions:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/test-action-distributions.yml@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/test-action-distributions.yml@01fa3c532c0933ad19cc433e70e002a20cd177a6 # refactor/action-distribution-devx
     permissions:
       contents: read
     with:
-      # Newline-separated package directories or glob patterns. Empty discovers root and `actions/**` packages declaring build and check:dist scripts.
+      # Newline-separated package directories or glob patterns. Empty discovers root and `actions/**` actions with a build script.
       working-directories: ""
 
       # Bundle directory relative to each package, containing index.js.
       # Default: `dist`
       output-directory: dist
 
-      # Node.js version installed for checks on both the host and Node.js 24 container.
+      # Node.js version installed for tests on both the host and the pinned Node.js container.
       # Default: `24`
       node-version: "24"
 ```
@@ -81,11 +83,11 @@ jobs:
 
 ### Workflow Call Inputs
 
-| **Input**                 | **Description**                                                                                                                                | **Required** | **Type**   | **Default** |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------- | ----------- |
-| **`working-directories`** | Newline-separated package directories or glob patterns. Empty discovers root and `actions/**` packages declaring build and check:dist scripts. | **false**    | **string** | -           |
-| **`output-directory`**    | Bundle directory relative to each package, containing index.js.                                                                                | **false**    | **string** | `dist`      |
-| **`node-version`**        | Node.js version installed for checks on both the host and Node.js 24 container.                                                                | **false**    | **string** | `24`        |
+| **Input**                 | **Description**                                                                                                            | **Required** | **Type**   | **Default** |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------- | ------------ | ---------- | ----------- |
+| **`working-directories`** | Newline-separated package directories or glob patterns. Empty discovers root and `actions/**` actions with a build script. | **false**    | **string** | -           |
+| **`output-directory`**    | Bundle directory relative to each package, containing index.js.                                                            | **false**    | **string** | `dist`      |
+| **`node-version`**        | Node.js version installed for tests on both the host and the pinned Node.js container.                                     | **false**    | **string** | `24`        |
 
 <!-- inputs:end -->
 <!-- secrets:start -->

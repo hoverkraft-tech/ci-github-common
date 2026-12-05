@@ -8723,6 +8723,11 @@ class DistributionCommit {
 
 
 const AUTHOR_PRESETS = {
+	hoverkraft: {
+		login: "hoverkraft-bot[bot]",
+		id: 128996893,
+		"branch-prefix": "renovate/",
+	},
 	dependabot: {
 		login: "dependabot[bot]",
 		id: 49699333,
@@ -9044,6 +9049,13 @@ class DistributionPackages {
 			"Cannot discover packages from a truncated repository tree",
 		);
 		const selected = patterns.length ? patterns : [".", "actions/**"];
+		const actions = new Set(
+			data.tree
+				.filter((entry) =>
+					["action.yml", "action.yaml"].includes(external_node_path_namespaceObject.posix.basename(entry.path)),
+				)
+				.map((entry) => external_node_path_namespaceObject.posix.dirname(entry.path)),
+		);
 		const packages = [];
 		for (const entry of data.tree) {
 			if (external_node_path_namespaceObject.posix.basename(entry.path) !== "package.json") continue;
@@ -9064,6 +9076,7 @@ class DistributionPackages {
 				continue;
 			if (!selected.some((pattern) => external_node_path_namespaceObject.posix.matchesGlob(directory, pattern)))
 				continue;
+			if (!patterns.length && !actions.has(directory)) continue;
 			strict_namespaceObject(
 				entry.type === "blob" && entry.mode === "100644",
 				"Expected a regular package manifest",
@@ -9077,11 +9090,8 @@ class DistributionPackages {
 				Buffer.from(blob.content, "base64").toString("utf8"),
 			);
 			if (
-				[this.options.buildScript, "check:dist"].every(
-					(name) =>
-						typeof manifest.scripts?.[name] === "string" &&
-						manifest.scripts[name].trim(),
-				)
+				typeof manifest.scripts?.[this.options.buildScript] === "string" &&
+				manifest.scripts[this.options.buildScript].trim()
 			)
 				packages.push(directory);
 		}
