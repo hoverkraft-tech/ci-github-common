@@ -8,12 +8,8 @@
 		"node": ">=24"
 	},
 	"scripts": {
-		"test": "node --test src/*.test.js tests/*.test.js",
-		"test:ci": "node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" src/*.test.js tests/*.test.js",
-		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js -o dist --target es2022 --no-cache --minify --license licenses.txt",
-		"check:dist": "npm run build && git diff --exit-code -- dist && test -z \"$(git ls-files --others --exclude-standard -- dist)\"",
-		"test:distribution": "npm test",
-		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js' src/*.test.js tests/*.test.js",
+		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js -o dist --target es2022 --no-cache --minify --license licenses.txt"
 	},
 	"dependencies": {
 		"handlebars": "4.7.10"

@@ -18,7 +18,7 @@
 #   env:
 #     CI_REPORTS_DIR: ${{ steps.report-directory.outputs.path }}
 #   run: ./scripts/integration-tests
-# - uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@d22d9532441a353f54431721affbf3ec7874034b # PR #683
+# - uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
 #   if: ${{ !cancelled() && steps.report-directory.outcome == 'success' }}
 #   with:
 #     directory: ${{ steps.report-directory.outputs.path }}
