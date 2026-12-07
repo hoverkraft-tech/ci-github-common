@@ -43,12 +43,12 @@ The read-only CI jobs receive no App key. GitHub.com is required for self-refere
 
 ### Package and author policy
 
-Defaults discover root and actions/** packages with an action manifest and a build
+Defaults discover root and `actions/**` packages with an action manifest and a build
 script, and allow changes only under their dist/ directories. Each output must
 include index.js; license files and chunks are included when generated. Override
 working-directories with newline-separated literal directories or glob patterns.
 Output-directory supports multiple directories and patterns relative to each
-package, for example actions/**/dist for a workspace root. Patterns resolve only
+package, for example `actions/**/dist` for a workspace root. Patterns resolve only
 against committed directories at the trusted PR base. Selected paths must not
 overlap. New packages become eligible after reaching the default branch.
 
@@ -60,8 +60,8 @@ PR manifests or artifacts cannot expand the write scope.
 Pull-request-authors defaults to ["dependabot","renovate"]. Presets validate the
 creator and originating actor by login and immutable numeric ID, plus branch
 prefix. Hoverkraft uses ["dependabot","renovate","hoverkraft"]. Custom rules
-require login and id, with optional branch-prefix and commit-message-suffix.
-Verify IDs using gh api 'users/ACCOUNT_LOGIN' --jq .id.
+require `login` and `id`, with optional `branch-prefix` and `commit-message-suffix`.
+Verify IDs using `gh api 'users/ACCOUNT_LOGIN' --jq .id`.
 
 Dependabot commits include [dependabot skip] so it can rebase. For Renovate, add
 the writer's actual author email to [gitIgnoredAuthors](https://docs.renovatebot.com/configuration-options/#gitignoredauthors).
