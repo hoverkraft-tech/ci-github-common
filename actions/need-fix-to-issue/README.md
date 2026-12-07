@@ -37,7 +37,7 @@ Create issues from TODO/FIXME comments, assign the Bug issue type, and close dup
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/need-fix-to-issue@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/need-fix-to-issue@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
   with:
     # The SHA of the commit to get the diff for.
     manual-commit-ref: ""

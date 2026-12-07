@@ -46,7 +46,7 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/create-and-merge-pull-request@26f3d6878844ec53849eec6ac75af8d14ea402e9 # 5.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/create-and-merge-pull-request@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
   with:
     # GitHub token for creating and merging pull request (permissions contents: write and pull-requests: write).
     # See https://github.com/peter-evans/create-pull-request#action-inputs.
