@@ -27,7 +27,7 @@ jobs:
     permissions:
       actions: read
       contents: read
-    uses: $/.github/workflows/test-action-distributions.yml
+    uses: $/.github/workflows/__test-action-distribution-builds.yml
   test-action-distribution-maintenance:
     name: Test distribution maintenance
     permissions: *nodejs-ci-permissions

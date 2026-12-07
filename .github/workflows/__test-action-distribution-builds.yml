@@ -23,7 +23,9 @@
 # Dependency lifecycle scripts are disabled during installation. This workflow
 # never writes commits. Run source tests with the Node.js continuous-integration
 # workflow, and keep action integration tests and repository security checks in CI.
-name: Test action distributions
+# FIXME: Remove this internal check after adopting the released Node.js CI workflow.
+# https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624
+name: Internal - Verify action distributions
 
 on:
   workflow_call:

@@ -59,6 +59,10 @@ CodeQL and dependency review run once for the repository through the same
 Node.js workflow, with build, lint and tests disabled for that call.
 See [download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
 
+The [internal distribution check](../../.github/workflows/__test-action-distribution-builds.yml)
+builds each bundled action once, retains successful builds for the trusted writer,
+and checks the committed bundle on host and container runners.
+
 All nine action packages collect source coverage in CI. Their `test:ci` scripts
 honor `CI_TEST_COVERAGE` so secondary runtime-matrix jobs can retain detailed
 tests without duplicate instrumentation. Isolated distribution checks do not
@@ -91,6 +95,11 @@ remove the bridge and legacy publication options together. Keep the migration
 after Common's release to avoid a circular dependency.
 
 ## Validation
+
+`make ci` installs locked dependencies, runs source tests, checks committed
+distributions and lints. It fails on check errors and never applies audit or lint
+fixes. `make deps-audit` inspects dependencies without changing lockfiles.
+Action packages and fixtures keep their independent dependencies.
 
 ```sh
 npm ci --ignore-scripts --prefix actions/quality/prepare-ci-reports
@@ -135,8 +144,11 @@ actions/{action-name}/
 ## Development Workflow
 
 ```bash
-make lint        # Run Super Linter (dockerized)
-make lint-fix    # Run Super Linter with autofix enabled
+make setup       # Install locked action dependencies
+make test        # Run source tests
+make build       # Regenerate action distributions
+make ci          # Install, test, verify committed distributions and lint
+make lint-fix    # Explicitly apply lint fixes
 gh act -W .github/workflows/<workflow>.yml  # Exercise workflows locally when needed
 ```
 
@@ -148,7 +160,7 @@ images, GitHub Actions, npm, and devcontainer dependencies.
 action references, including Ratchet and Super-Linter, which
 [Dependabot does not support](https://github.com/dependabot/dependabot-core/issues/8362).
 It also maintains the `node-image` default in the
-[distribution test workflow](../../.github/workflows/test-action-distributions.md).
+[internal distribution check](../../.github/workflows/__test-action-distribution-builds.yml).
 Super-Linter's Dockerfile and workflow references receive separate update pull
 requests from their respective bots; review them together to keep the images aligned.
 
