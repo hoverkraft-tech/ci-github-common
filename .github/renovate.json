@@ -33,7 +33,7 @@
 		{
 			"customType": "regex",
 			"managerFilePatterns": [
-				"/^\\.github/workflows/test-action-distributions\\.yml$/"
+				"/^\\.github/workflows/__test-action-distribution-builds\\.yml$/"
 			],
 			"matchStrings": [
 				"default: \"(?<depName>node):(?<currentValue>[^\"@\\s]+)(?:@(?<currentDigest>sha256:[a-f0-9]{64}))?\""

@@ -7,8 +7,8 @@ description: |
   Configure the package manager before calling this action.
   Dependencies needed by the tests may be installed in the package; the copied
   bundle has no adjacent node_modules. Temporary files are removed even on failure.
-  Use the [test workflow](../../../.github/workflows/test-action-distributions.md)
-  to discover packages, install dependencies and verify checked-in distributions.
+  Call this action after installing package dependencies and verifying the
+  committed distribution. It runs the isolated package-owned contract tests.
 author: hoverkraft
 branding:
   icon: check-circle

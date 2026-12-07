@@ -1,6 +1,6 @@
 # ADR 0005: Unify action development and distribution maintenance
 
-- Status: Accepted
+- Status: Accepted; public test orchestration and release sequencing superseded by [ADR 0006](0006-action-ci-adoption.md)
 - Date: 2026-12-05
 - Updated: 2026-12-07
 - Supersedes: The package-discovery, test-script and dedicated rebuild requirements in [ADR 0002](0002-audit-action-dependency-distributions.md)
