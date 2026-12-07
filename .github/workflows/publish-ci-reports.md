@@ -47,7 +47,7 @@ on:
 permissions: {}
 jobs:
   tests:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@36be3d131d95b6a0987a8819b7846f52369b8aac # PR #624 (unreleased)
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@95420be2b4dc2e832b3e754d8b3779309a4259b2 # 4.0.0
     permissions:
       actions: read
       contents: read
@@ -70,7 +70,7 @@ jobs:
   reports:
     needs: checks
     if: always()
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@a57403ecded4ed077dc24a6574953f7c46e69224 # PR #683 (unreleased)
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
     permissions:
       actions: read
       contents: read
@@ -83,7 +83,7 @@ jobs:
   complete:
     needs: [checks, reports]
     if: always()
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@a4afe51a04cd4fcb7189f0f6e91ec479649af06f # PR #683 (unreleased)
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
     permissions: {}
     with:
       job-results: ${{ toJSON(needs) }}
@@ -97,8 +97,8 @@ cancellations, invalid group outputs and unexpected skips fail the gate even if
 reporting succeeds. Publication remains independent of the completion decision.
 
 Common's [checks](__checks.yml) and [outer CI workflow](__shared-ci.yml) also show
-this pattern. Common additionally checks its native-report bridge and publication
-integration test, which are part of its own reusable workflow validation.
+this pattern. Common also tests publication as part of its own reusable workflow
+validation.
 
 ## Destinations
 

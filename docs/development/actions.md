@@ -1,7 +1,7 @@
 # Maintaining actions
 
 Use Node.js 24 or later. Public actions live under `actions/`; reusable workflows
-and a dedicated test workflow for each action live under `.github/workflows/`.
+and action integration tests live under `.github/workflows/`.
 
 ## Reporting ownership
 
@@ -51,22 +51,22 @@ it refuses deletion of successful evidence and uses GitHub's artifact SDK.
 
 ## Action test workflows
 
-Each JavaScript action's dedicated test workflow calls the
+The native GitHub matrix in [`__checks.yml`](../../.github/workflows/__checks.yml)
+lists action package directories and calls
 [Node.js `continuous-integration.yml`](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.yml)
-workflow directly. It owns setup, dependency installation and package tests.
-Keep action integration tests as separate jobs in the dedicated workflow.
-CodeQL and dependency review run once for the repository through the same
-Node.js workflow, with build, lint and tests disabled for that call.
-See [download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
+for each. Add new packages to that list. Package scripts define build, lint and
+test behavior; the workflow handles installation and reporting. CodeQL and
+dependency review run on the first matrix entry, once for the repository.
+Keep actual action integration scenarios in their dedicated workflows, such as
+[download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
 
-The [internal distribution check](../../.github/workflows/__test-action-distribution-builds.yml)
-builds each bundled action once, retains successful builds for the trusted writer,
-and checks the committed bundle on host and container runners.
+The Node.js workflow builds each bundled action, retains successful builds for
+the trusted writer, verifies the committed distribution and tests it in isolation.
+The isolated tester uses `test` unless a distinct `test:distribution` suite is declared.
 
-All nine action packages collect source coverage in CI. Their `test:ci` scripts
-honor `CI_TEST_COVERAGE` so secondary runtime-matrix jobs can retain detailed
-tests without duplicate instrumentation. Isolated distribution checks do not
-collect coverage: the source test run owns that measurement.
+All nine packages use the Node test preset. Their normal `test` scripts select
+the tests and source coverage scope; the preset supplies native reporters and
+collects coverage once. Isolated distribution checks do not collect coverage.
 
 The publication workflow has no separate JavaScript package. Its implementation
 is tested through the publication action's Node.js CI; its workflow test verifies
@@ -81,18 +81,13 @@ The dedicated completion-workflow test calls the workflow and exercises its
 actual inline script for rejected results. It uses the hosted runner's `yq`
 and the Node.js assertion library, with no npm installation.
 
-Common uses released Node.js tooling to preserve the release order. Until
-[Node.js #624](https://github.com/hoverkraft-tech/ci-github-nodejs/pull/624) is
-released, its existing test options retain native artifacts and disable legacy
-PR comments. The outer workflow downloads those artifacts and calls local
-`prepare-ci-reports` before publication. This temporary bridge requires JUnit
-and LCOV for every package. The released
-workflow still writes per-test summaries; the consolidated summary and comment
-belong to the outer publication workflow.
+Test callers select the action directory. Coverage is enabled by default for
+all packages. The Node.js action discovers the packages' JUnit and LCOV outputs
+automatically. Callers do not configure report paths, publication destinations
+or comments. Test results are required for every package; enabled coverage is
+also required. One outer `publish-ci-reports.yml` call publishes all checks.
 
-After releasing Node.js's producer API, update these direct workflow calls and
-remove the bridge and legacy publication options together. Keep the migration
-after Common's release to avoid a circular dependency.
+CI runs on every pull request, including changes targeting another PR branch.
 
 ## Validation
 
@@ -159,8 +154,6 @@ images, GitHub Actions, npm, and devcontainer dependencies.
 [Renovate](../../.github/renovate.json) updates tags and digests in `uses: docker://...`
 action references, including Ratchet and Super-Linter, which
 [Dependabot does not support](https://github.com/dependabot/dependabot-core/issues/8362).
-It also maintains the `node-image` default in the
-[internal distribution check](../../.github/workflows/__test-action-distribution-builds.yml).
 Super-Linter's Dockerfile and workflow references receive separate update pull
 requests from their respective bots; review them together to keep the images aligned.
 

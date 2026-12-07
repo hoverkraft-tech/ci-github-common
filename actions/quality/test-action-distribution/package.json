@@ -2,10 +2,8 @@
 	"name": "test-action-distribution",
 	"private": true,
 	"scripts": {
-		"test": "node --test",
-		"test:watch": "node --test --watch",
-		"test:ci": "node $(test \"${CI_TEST_COVERAGE:-true}\" = true && printf %s --experimental-test-coverage) --test-coverage-include='src/**' --test-coverage-exclude='src/**/*.test.js' --test-reporter=spec --test-reporter-destination=stdout --test-reporter=junit --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/junit.xml\" --test-reporter=lcov --test-reporter-destination=\"${CI_REPORTS_DIR:-.reports}/lcov.info\" --test",
-		"pretest:ci": "mkdir -p \"${CI_REPORTS_DIR:-.reports}\""
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
+		"test:watch": "node --test --watch"
 	},
 	"engines": {
 		"node": ">=24.0.0"

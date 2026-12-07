@@ -7,27 +7,33 @@ on:
         value: ${{ toJSON(jobs) }}
 permissions: {}
 jobs:
-  security:
-    name: Security checks
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+  continuous-integration:
+    name: CI (${{ matrix.directory }})
+    strategy:
+      fail-fast: false
+      matrix:
+        directory:
+          - actions/action-distributions
+          - actions/create-and-merge-pull-request
+          - actions/download-artifact
+          - actions/need-fix-to-issue
+          - actions/quality/discard-report-fixtures
+          - actions/quality/lint-pull-request-title
+          - actions/quality/prepare-ci-reports
+          - actions/quality/publish-ci-reports
+          - actions/quality/test-action-distribution
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@95420be2b4dc2e832b3e754d8b3779309a4259b2 # 4.0.0
     permissions: &nodejs-ci-permissions
       actions: read
       contents: read
-      id-token: write
       packages: read
-      pull-requests: write
+      pull-requests: read
       security-events: write
     with:
-      build: ""
-      lint: ""
-      test: ""
-      code-ql: '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}'
-  test-action-distributions:
-    name: Verify committed action distributions
-    permissions:
-      actions: read
-      contents: read
-    uses: $/.github/workflows/__test-action-distribution-builds.yml
+      working-directory: ${{ matrix.directory }}
+      code-ql: ${{ strategy.job-index == 0 && '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}' || '' }}
+      dependency-review: ${{ strategy.job-index == 0 }}
+
   test-action-distribution-maintenance:
     name: Test distribution maintenance
     permissions: *nodejs-ci-permissions
@@ -52,9 +58,6 @@ jobs:
       actions: read
       contents: read
     uses: $/.github/workflows/__test-action-matrix-outputs.yml
-  test-action-create-and-merge-pull-request:
-    permissions: *nodejs-ci-permissions
-    uses: $/.github/workflows/__test-action-create-and-merge-pull-request.yml
   test-action-lint-pull-request-title:
     permissions: *nodejs-ci-permissions
     uses: $/.github/workflows/__test-action-lint-pull-request-title.yml
@@ -79,9 +82,6 @@ jobs:
       actions: read
       contents: read
     uses: $/.github/workflows/__test-action-get-issue-number.yml
-  test-action-need-fix-to-issue:
-    permissions: *nodejs-ci-permissions
-    uses: $/.github/workflows/__test-action-need-fix-to-issue.yml
   test-action-repository-owner-is-organization:
     permissions:
       actions: read
@@ -100,16 +100,7 @@ jobs:
       actions: read
       contents: read
     uses: $/.github/workflows/__test-action-working-directory.yml
-  test-action-publish-ci-reports:
-    uses: $/.github/workflows/__test-action-publish-ci-reports.yml
-    permissions: *nodejs-ci-permissions
-  test-action-discard-report-fixtures:
-    uses: $/.github/workflows/__test-action-discard-report-fixtures.yml
-    permissions: *nodejs-ci-permissions
   test-workflow-check-jobs:
     uses: $/.github/workflows/__test-workflow-check-jobs.yml
     permissions:
       contents: read
-  test-action-prepare-ci-reports:
-    uses: $/.github/workflows/__test-action-prepare-ci-reports.yml
-    permissions: *nodejs-ci-permissions
