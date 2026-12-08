@@ -50,3 +50,5 @@ jobs:
     permissions: {}
     with:
       job-results: ${{ toJSON(needs) }}
+      # The title integration check requires a pull_request payload.
+      allow-skipped: ${{ !github.event.pull_request && 'checks.test-action-lint-pull-request-title' || '' }}
