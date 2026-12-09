@@ -9,3 +9,5 @@
 - [ADR 0004: Unified CI reporting](adr/0004-native-github-coverage.md)
 - [ADR 0005: Unify action development and distribution maintenance](adr/0005-action-development-contract.md)
 - [ADR 0006: Release public cleanup before internal CI adoption](adr/0006-action-ci-adoption.md)
+
+- [Normal CI and distribution maintenance](adr/0007-reuse-normal-build-artifacts.md)

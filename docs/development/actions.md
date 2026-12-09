@@ -51,22 +51,22 @@ it refuses deletion of successful evidence and uses GitHub's artifact SDK.
 
 ## Action test workflows
 
-The native GitHub matrix in [`__checks.yml`](../../.github/workflows/__checks.yml)
-lists action package directories and calls
-[Node.js `continuous-integration.yml`](https://github.com/hoverkraft-tech/ci-github-nodejs/blob/main/.github/workflows/continuous-integration.yml)
-for each. Add new packages to that list. Package scripts define build, lint and
-test behavior; the workflow handles installation and reporting. CodeQL and
-dependency review run on the first matrix entry, once for the repository.
-Keep actual action integration scenarios in their dedicated workflows, such as
-[download-artifact's tests](../../.github/workflows/__test-action-download-artifact.yml).
+Every package in the native matrix calls the generic Node.js
+`continuous-integration.yml`. Bundled packages request the ordinary build artifact
+with `build: '{"artifact":"dist"}'`. Package scripts define build, lint and tests;
+repository security checks run once. Dedicated action integration workflows
+exercise the committed bundles through their public action interfaces.
 
-The Node.js workflow builds each bundled action, retains successful builds for
-the trusted writer, verifies the committed distribution and tests it in isolation.
-The isolated tester uses `test` unless a distinct `test:distribution` suite is declared.
+After the package matrix, Common's existing `action-distributions.yml` compares
+those build artifacts with committed output, including added and deleted chunks.
+It neither rebuilds nor uploads another artifact. Its trusted `workflow_run`
+caller can commit the same output for authorized dependency PRs. Test and build
+jobs receive no writer credentials. See the
+[distribution workflow](https://github.com/hoverkraft-tech/ci-github-common/blob/main/.github/workflows/action-distributions.md)
+for setup, path restrictions and recovery.
 
-All nine packages use the Node test preset. Their normal `test` scripts select
-the tests and source coverage scope; the preset supplies native reporters and
-collects coverage once. Isolated distribution checks do not collect coverage.
+The Node test preset supplies native reporters and collects source coverage once.
+Keep test selection and coverage scope in the normal package scripts.
 
 The publication workflow has no separate JavaScript package. Its implementation
 is tested through the publication action's Node.js CI; its workflow test verifies

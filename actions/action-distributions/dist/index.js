@@ -8652,6 +8652,120 @@ const external_node_crypto_namespaceObject = __WEBPACK_EXTERNAL_createRequire(im
 const external_node_fs_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:fs");
 ;// CONCATENATED MODULE: external "node:path"
 const external_node_path_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:path");
+;// CONCATENATED MODULE: ./src/DistributionArtifacts.js
+
+
+
+
+class DistributionArtifacts {
+	constructor(options, outputs) {
+		this.options = options;
+		this.outputs = outputs;
+	}
+
+	read(directory, workspace, packages) {
+		strict_namespaceObject(external_node_path_namespaceObject.isAbsolute(workspace), "Expected an absolute build workspace");
+		const prefix = external_node_path_namespaceObject.relative(external_node_path_namespaceObject.parse(workspace).root, workspace);
+		const outputs = packages.flatMap((entry) => this.outputs.paths(entry));
+		const found = new Set();
+		const files = [];
+		this.bytes = 0;
+		// download-artifact flattens a single artifact and separates multiple artifacts.
+		const roots = external_node_fs_namespaceObject.existsSync(external_node_path_namespaceObject.join(directory, prefix))
+			? [directory]
+			: external_node_fs_namespaceObject.readdirSync(directory)
+					.sort()
+					.map((name) => external_node_path_namespaceObject.join(directory, name));
+		for (const root of roots) {
+			this.requireDirectory(root);
+			const built = external_node_path_namespaceObject.join(root, prefix);
+			const selected = outputs.filter((output) =>
+				external_node_fs_namespaceObject.existsSync(external_node_path_namespaceObject.join(built, output)),
+			);
+			if (!selected.length) continue;
+			strict_namespaceObject.equal(
+				packages.filter((entry) =>
+					this.outputs.paths(entry).some((output) => selected.includes(output)),
+				).length,
+				1,
+				"A build artifact must contain one package",
+			);
+			// Validate ancestors before traversing any downloaded output.
+			for (const output of selected) {
+				strict_namespaceObject(!found.has(output), `Duplicate build output: ${output}`);
+				let parent = root;
+				for (const part of `${prefix}/${output}`.split("/")) {
+					parent = external_node_path_namespaceObject.join(parent, part);
+					this.requireDirectory(parent);
+				}
+				found.add(output);
+			}
+			const entries = [];
+			this.walk(built, "", entries);
+			strict_namespaceObject(
+				entries.every((file) =>
+					selected.some((output) => file.path.startsWith(`${output}/`)),
+				),
+				"File outside allowed distributions",
+			);
+			files.push(...entries);
+		}
+		strict_namespaceObject(
+			files.length > 0 && files.length <= 1000,
+			"Invalid distribution file count",
+		);
+		const names = new Set(files.map((file) => file.path));
+		for (const output of outputs) {
+			strict_namespaceObject(
+				found.has(output) &&
+					this.options.requiredFiles.every((name) =>
+						names.has(`${output}/${name}`),
+					) &&
+					files.some((file) => file.path.startsWith(`${output}/`)),
+				"Missing required distribution files; rerun all CI jobs",
+			);
+		}
+		return files;
+	}
+
+	requireDirectory(directory) {
+		const stat = external_node_fs_namespaceObject.lstatSync(directory);
+		strict_namespaceObject(
+			stat.isDirectory() && !stat.isSymbolicLink(),
+			"Distribution symlinks are unsupported; expected a directory",
+		);
+	}
+
+	walk(root, relative, files) {
+		for (const entry of external_node_fs_namespaceObject.readdirSync(external_node_path_namespaceObject.join(root, relative), {
+			withFileTypes: true,
+		})) {
+			const name = relative ? `${relative}/${entry.name}` : entry.name;
+			strict_namespaceObject(this.options.safePath(name), "Unsafe distribution path");
+			strict_namespaceObject(!entry.isSymbolicLink(), "Distribution symlinks are unsupported");
+			if (entry.isDirectory()) {
+				this.walk(root, name, files);
+				continue;
+			}
+			strict_namespaceObject(entry.isFile(), "Expected a regular distribution file");
+			const filename = external_node_path_namespaceObject.join(root, name);
+			const stat = external_node_fs_namespaceObject.statSync(filename);
+			this.bytes += stat.size;
+			strict_namespaceObject(
+				stat.size <= 50 * 1024 * 1024 && this.bytes <= this.options.maxBytes,
+				"Distribution artifacts exceed size limit",
+			);
+			strict_namespaceObject(files.length < 1000, "Invalid distribution file count");
+			files.push({
+				path: name,
+				contents: external_node_fs_namespaceObject.readFileSync(filename).toString("base64"),
+			});
+		}
+	}
+}
+
+
+
 ;// CONCATENATED MODULE: ./src/DistributionCommit.js
 class DistributionCommit {
 	constructor(github, repo) {
@@ -8720,7 +8834,6 @@ class DistributionCommit {
 ;// CONCATENATED MODULE: ./src/DistributionOptions.js
 
 
-
 const AUTHOR_PRESETS = {
 	hoverkraft: {
 		login: "hoverkraft-bot[bot]",
@@ -8747,7 +8860,7 @@ class DistributionOptions {
 		this.maxBytes = Number(options.maxArtifactSize ?? 20) * 1024 * 1024;
 		this.requiredFiles = this.lines(options.requiredFiles ?? "index.js");
 		this.buildScript = options.buildScript ?? "build";
-		this.artifactName = options.artifactName ?? "action-distributions";
+		this.artifactName = options.artifactName ?? "prepare-build";
 		this.commitMessage =
 			options.commitMessage ?? "build: regenerate action distributions";
 		this.authors = this.authorRules(
@@ -8886,15 +8999,6 @@ class DistributionOptions {
 				),
 			"Duplicate or overlapping output directories",
 		);
-	}
-
-	artifact(attempt, directory) {
-		strict_namespaceObject(
-			/^[1-9]\d*$/.test(String(attempt)),
-			"Expected a positive run attempt",
-		);
-		const key = (0,external_node_crypto_namespaceObject.createHash)("sha256").update(directory).digest("hex");
-		return `${this.artifactName}-${attempt}-${key}`;
 	}
 
 	headline(author) {
@@ -9198,7 +9302,6 @@ class DistributionWorkflow {
 
 
 
-
 const GENERATED_BY = "Generated-by: ci-github-common/action-distributions";
 const INLINE_COMMIT_BYTES = 20 * 1024 * 1024;
 
@@ -9220,7 +9323,7 @@ class ActionDistributions {
 
 	async run(
 		operation,
-		{ workspace, artifactPath, attempt = process.env.GITHUB_RUN_ATTEMPT } = {},
+		{ artifactPath, workspace = process.env.GITHUB_WORKSPACE } = {},
 	) {
 		switch (operation) {
 			case "discover": {
@@ -9228,12 +9331,14 @@ class ActionDistributions {
 				this.core.setOutput("working-directories", JSON.stringify(packages));
 				return;
 			}
-			case "collect":
-				return this.collect({ workspace, output: artifactPath, attempt });
+			case "prepare-check":
+				return this.prepare(await this.comparisonSource());
+			case "check":
+				return this.check(artifactPath, workspace);
 			case "prepare-commit":
 				return this.prepare();
 			case "commit":
-				return this.commit(artifactPath);
+				return this.commit(artifactPath, workspace);
 			default:
 				throw new Error(`Unsupported distribution operation: ${operation}`);
 		}
@@ -9292,54 +9397,6 @@ class ActionDistributions {
 		return data.commit.message.split(/\r?\n/).includes(GENERATED_BY);
 	}
 
-	async collect({ workspace, output, attempt }) {
-		const [directory] = this.options.directories;
-		strict_namespaceObject(
-			this.options.directories.length === 1 && !/[*?]/.test(directory),
-			"Collection requires one literal working directory",
-		);
-		await this.outputs.resolve(
-			this.context.payload.pull_request?.base.sha ?? this.context.sha,
-			[directory],
-		);
-		const files = [];
-		for (const outputPath of this.outputs.paths(directory))
-			this.collectFiles(workspace, outputPath, files);
-		const payload = JSON.stringify(files);
-		strict_namespaceObject(
-			Buffer.byteLength(payload) <= this.options.maxBytes,
-			"Distribution artifact exceeds size limit",
-		);
-		const name = this.options.artifact(attempt, directory);
-		const filename = external_node_path_namespaceObject.join(output, `${name}.json`);
-		external_node_fs_namespaceObject.mkdirSync(output, { recursive: true });
-		external_node_fs_namespaceObject.writeFileSync(filename, payload);
-		this.readPayload(filename, [directory]);
-		this.core.setOutput("artifact-name", name);
-		this.core.setOutput("artifact-path", filename);
-	}
-
-	collectFiles(workspace, relative, files) {
-		const absolute = external_node_path_namespaceObject.join(workspace, relative);
-		const stat = external_node_fs_namespaceObject.lstatSync(absolute);
-		strict_namespaceObject(!stat.isSymbolicLink(), "Distribution symlinks are unsupported");
-		if (stat.isDirectory()) {
-			for (const name of external_node_fs_namespaceObject.readdirSync(absolute).sort())
-				this.collectFiles(workspace, `${relative}/${name}`, files);
-			return;
-		}
-		strict_namespaceObject(stat.isFile(), "Expected a regular distribution file");
-		strict_namespaceObject(
-			stat.size <= 50 * 1024 * 1024,
-			"Distribution file exceeds size limit",
-		);
-		strict_namespaceObject(files.length < 1000, "Invalid distribution file count");
-		files.push({
-			path: relative,
-			contents: external_node_fs_namespaceObject.readFileSync(absolute).toString("base64"),
-		});
-	}
-
 	async source() {
 		if (this.context.eventName !== "workflow_run") return null;
 		const event = this.context.payload.workflow_run;
@@ -9379,10 +9436,22 @@ class ActionDistributions {
 			: null;
 	}
 
-	async prepare() {
-		const source = await this.source();
+	async comparisonSource() {
+		const { data: run } = await this.github.rest.actions.getWorkflowRunAttempt({
+			...this.repo,
+			run_id: this.context.runId,
+			attempt_number: Number(process.env.GITHUB_RUN_ATTEMPT),
+		});
+		const sha = this.context.payload.pull_request?.head.sha ?? this.context.sha;
+		const packages = await this.packages(sha);
+		await this.outputs.resolve(sha, packages);
+		return packages.length ? { run, sha, packages } : null;
+	}
+
+	async prepare(source) {
+		if (source === undefined) source = await this.source();
 		if (!source) return;
-		const { run, packages } = source;
+		const { run } = source;
 		const artifacts = await this.github.paginate(
 			this.github.rest.actions.listWorkflowRunArtifacts,
 			{
@@ -9391,16 +9460,28 @@ class ActionDistributions {
 				per_page: 100,
 			},
 		);
-		const matching = packages.map((directory) => {
-			const name = this.options.artifact(run.run_attempt, directory);
-			const found = artifacts.filter((artifact) => artifact.name === name);
-			strict_namespaceObject.equal(
-				found.length,
-				1,
-				`Expected one distribution artifact for ${directory} in this attempt; rerun all CI jobs`,
-			);
-			return found[0];
-		});
+		const { data: attempt } =
+			await this.github.rest.actions.getWorkflowRunAttempt({
+				...this.repo,
+				run_id: run.id,
+				attempt_number: run.run_attempt,
+			});
+		const started = Date.parse(attempt.run_started_at);
+		strict_namespaceObject(Number.isFinite(started), "Missing run attempt start time");
+		const matching = artifacts.filter(
+			(artifact) =>
+				artifact.name.startsWith(`${this.options.artifactName}-${run.id}-`) &&
+				Date.parse(artifact.created_at) >= started,
+		);
+		strict_namespaceObject(
+			matching.length,
+			"Missing build artifacts from this attempt; rerun all CI jobs",
+		);
+		strict_namespaceObject.equal(
+			new Set(matching.map(({ name }) => name)).size,
+			matching.length,
+			"Duplicate build artifact",
+		);
 		strict_namespaceObject(
 			matching.every((artifact) => !artifact.expired) &&
 				matching.reduce(
@@ -9415,79 +9496,15 @@ class ActionDistributions {
 		);
 	}
 
-	readPayload(filename, packages) {
-		strict_namespaceObject(
-			external_node_fs_namespaceObject.statSync(filename).size <= this.options.maxBytes,
-			"Distribution artifact exceeds size limit",
+	async changes(source, artifactPath, workspace) {
+		const files = new DistributionArtifacts(this.options, this.outputs).read(
+			artifactPath,
+			workspace,
+			source.packages,
 		);
-		const files = JSON.parse(external_node_fs_namespaceObject.readFileSync(filename, "utf8"));
-		strict_namespaceObject(
-			Array.isArray(files) && files.length > 0 && files.length <= 1000,
-			"Invalid distribution file count",
-		);
-		const names = new Set();
-		for (const file of files) {
-			strict_namespaceObject(
-				typeof file.path === "string" && !names.has(file.path),
-				"Invalid or duplicate distribution path",
-			);
-			strict_namespaceObject(
-				file.path
-					.split("/")
-					.every((part) => /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(part)),
-				"Unsafe distribution path",
-			);
-			strict_namespaceObject(
-				packages.some((directory) =>
-					this.outputs.contains(directory, file.path),
-				),
-				"File outside allowed distributions",
-			);
-			strict_namespaceObject(
-				typeof file.contents === "string" &&
-					Buffer.from(file.contents, "base64").toString("base64") ===
-						file.contents,
-				"Invalid file encoding",
-			);
-			strict_namespaceObject(
-				Buffer.byteLength(file.contents, "base64") <= 50 * 1024 * 1024,
-				"Distribution file exceeds size limit",
-			);
-			names.add(file.path);
-		}
-		for (const output of packages.flatMap((directory) =>
-			this.outputs.paths(directory),
-		)) {
-			const prefix = `${output}/`;
-			strict_namespaceObject(
-				[...names].some((name) => name.startsWith(prefix)) &&
-					this.options.requiredFiles.every((name) =>
-						names.has(`${prefix}${name}`),
-					),
-				"Missing required distribution files",
-			);
-		}
-		return files;
-	}
-
-	async changes(source, artifactPath) {
-		let bytes = 0;
-		const files = source.packages.flatMap((directory) => {
-			const filename = external_node_path_namespaceObject.join(
-				artifactPath,
-				`${this.options.artifact(source.run.run_attempt, directory)}.json`,
-			);
-			bytes += external_node_fs_namespaceObject.statSync(filename).size;
-			strict_namespaceObject(
-				bytes <= this.options.maxBytes,
-				"Distribution artifacts exceed size limit",
-			);
-			return this.readPayload(filename, [directory]);
-		});
-		strict_namespaceObject(files.length <= 1000, "Invalid distribution file count");
 		const { data: tree } = await this.github.rest.git.getTree({
 			...this.repo,
-			tree_sha: source.pr.head.sha,
+			tree_sha: source.sha ?? source.pr.head.sha,
 			recursive: "1",
 		});
 		strict_namespaceObject(!tree.truncated, "Cannot compare a truncated repository tree");
@@ -9521,13 +9538,29 @@ class ActionDistributions {
 		return { additions, deletions };
 	}
 
-	async commit(filename) {
+	async check(artifactPath, workspace) {
+		const source = await this.comparisonSource();
+		if (!source) return;
+		const { additions, deletions } = await this.changes(
+			source,
+			artifactPath,
+			workspace,
+		);
+		const changed = [...additions, ...deletions].map(({ path }) => path);
+		strict_namespaceObject(
+			!changed.length,
+			`Distributions are stale. Run the package build scripts and commit their output:\n${changed.join("\n")}`,
+		);
+		this.core.info("Committed distributions match the CI build.");
+	}
+
+	async commit(filename, workspace = process.env.GITHUB_WORKSPACE) {
 		const source = await this.source();
 		if (!source)
 			return this.core.info(
 				"PR is no longer eligible or its head changed; no commit.",
 			);
-		const fileChanges = await this.changes(source, filename);
+		const fileChanges = await this.changes(source, filename, workspace);
 		if (!fileChanges.additions.length && !fileChanges.deletions.length)
 			return this.core.info("Distributions are already current.");
 		const message = {
