@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 
 const AUTHOR_PRESETS = {
 	hoverkraft: {
@@ -27,7 +26,7 @@ class DistributionOptions {
 		this.maxBytes = Number(options.maxArtifactSize ?? 20) * 1024 * 1024;
 		this.requiredFiles = this.lines(options.requiredFiles ?? "index.js");
 		this.buildScript = options.buildScript ?? "build";
-		this.artifactName = options.artifactName ?? "action-distributions";
+		this.artifactName = options.artifactName ?? "prepare-build";
 		this.commitMessage =
 			options.commitMessage ?? "build: regenerate action distributions";
 		this.authors = this.authorRules(
@@ -166,15 +165,6 @@ class DistributionOptions {
 				),
 			"Duplicate or overlapping output directories",
 		);
-	}
-
-	artifact(attempt, directory) {
-		assert(
-			/^[1-9]\d*$/.test(String(attempt)),
-			"Expected a positive run attempt",
-		);
-		const key = createHash("sha256").update(directory).digest("hex");
-		return `${this.artifactName}-${attempt}-${key}`;
 	}
 
 	headline(author) {

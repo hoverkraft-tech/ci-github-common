@@ -12,16 +12,20 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        directory:
-          - actions/action-distributions
-          - actions/create-and-merge-pull-request
-          - actions/download-artifact
-          - actions/need-fix-to-issue
-          - actions/quality/discard-report-fixtures
-          - actions/quality/lint-pull-request-title
-          - actions/quality/prepare-ci-reports
-          - actions/quality/publish-ci-reports
-          - actions/quality/test-action-distribution
+        include:
+          - directory: actions/create-and-merge-pull-request
+          - directory: actions/need-fix-to-issue
+          - directory: actions/quality/lint-pull-request-title
+          - directory: actions/action-distributions
+            build: '{"artifact":"dist"}'
+          - directory: actions/download-artifact
+            build: '{"artifact":"dist"}'
+          - directory: actions/quality/discard-report-fixtures
+            build: '{"artifact":"dist"}'
+          - directory: actions/quality/prepare-ci-reports
+            build: '{"artifact":"dist"}'
+          - directory: actions/quality/publish-ci-reports
+            build: '{"artifact":"dist"}'
     uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@95420be2b4dc2e832b3e754d8b3779309a4259b2 # 4.0.0
     permissions: &nodejs-ci-permissions
       actions: read
@@ -31,17 +35,23 @@ jobs:
       security-events: write
     with:
       working-directory: ${{ matrix.directory }}
+      build: ${{ matrix.build || 'auto' }}
       code-ql: ${{ strategy.job-index == 0 && '{"languages":"javascript-typescript","config-file":".github/codeql/config.yml"}' || '' }}
       dependency-review: ${{ strategy.job-index == 0 }}
+
+  distributions:
+    needs: continuous-integration
+    if: ${{ !cancelled() }}
+    uses: $/.github/workflows/action-distributions.yml
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
 
   test-action-distribution-maintenance:
     name: Test distribution maintenance
     permissions: *nodejs-ci-permissions
     uses: $/.github/workflows/__test-action-distributions.yml
-  test-action-distribution-isolation:
-    name: Test distribution isolation
-    permissions: *nodejs-ci-permissions
-    uses: $/.github/workflows/__test-action-test-action-distribution.yml
   lint:
     name: linter
     permissions:

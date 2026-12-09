@@ -23,15 +23,11 @@
 
 ## Overview
 
-Collect already-built Node.js action distributions or commit them using validated PR policy.
-Normal CI calls `collect` after a successful build, before checking committed output.
-It uploads one artifact per package and run attempt, using actions/upload-artifact.
-Collection never installs dependencies or executes package scripts.
-
-The [reusable workflow](../../.github/workflows/action-distributions.md) owns the
-trusted writer: it validates the originating CI run, downloads affected packages
-and commits their output together. It never checks out or executes PR code.
-`discover` exposes package discovery for workflows that need it.
+Compare or commit action distributions using the ordinary Node.js CI build artifacts.
+This action never installs dependencies, runs package scripts or uploads another artifact.
+The [reusable workflow](../../.github/workflows/action-distributions.md) downloads
+artifacts for comparison during CI and for the trusted workflow_run writer.
+The writer validates the originating run, author, current PR head and allowed paths.
 
 <!-- overview:end -->
 <!-- usage:start -->
@@ -39,13 +35,13 @@ and commits their output together. It never checks out or executes PR code.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
   with:
-    # Operation to execute (discover, collect, prepare-commit or commit).
+    # Operation to execute (discover, prepare-check, check, prepare-commit or commit).
     # This input is required.
     operation: ""
 
-    # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script. Collection requires one literal directory.
+    # Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.
     working-directories: ""
 
     # Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.
@@ -60,19 +56,15 @@ and commits their output together. It never checks out or executes PR code.
     # Default: `["dependabot","renovate"]`
     pull-request-authors: '["dependabot","renovate"]'
 
-    # Artifact name prefix. Run attempt and package identity are appended automatically. Use the same value for collection and commit.
-    # Default: `action-distributions`
-    artifact-name: action-distributions
+    # Prefix of ordinary build artifact names, followed by the run ID and a unique suffix.
+    # Default: `prepare-build`
+    artifact-name: prepare-build
 
     # Build script name used to discover eligible packages; this action never runs it.
     # Default: `build`
     build-script: build
 
-    # Retention for uploaded artifacts, within the repository policy.
-    # Default: `1`
-    retention-days: "1"
-
-    # Maximum serialized artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.
+    # Maximum compressed and extracted artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.
     # Default: `20`
     max-artifact-size: "20"
 
@@ -80,15 +72,15 @@ and commits their output together. It never checks out or executes PR code.
     # Default: `build: regenerate action distributions`
     commit-message: "build: regenerate action distributions"
 
-    # Absolute path of the exact PR head checkout, required for collection.
+    # Workspace path preserved in the build artifacts. Defaults to the hosted runner workspace.
     # Default: `${{ github.workspace }}`
     workspace: ${{ github.workspace }}
 
-    # Directory for collected or downloaded JSON artifacts.
+    # Download directory from actions/download-artifact with merge-multiple disabled.
     # Default: `${{ runner.temp }}/action-distributions`
     artifact-path: ${{ runner.temp }}/action-distributions
 
-    # GitHub token for API calls. Use a read-only token for collection and an App token only for committing.
+    # GitHub token for API calls. Use a read-only token for preparation and checks, and an App token only for committing.
     # Default: `${{ github.token }}`
     github-token: ${{ github.token }}
 ```
@@ -98,21 +90,20 @@ and commits their output together. It never checks out or executes PR code.
 
 ## Inputs
 
-| **Input**                  | **Description**                                                                                                                                                                                                | **Required** | **Default**                               |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------- |
-| **`operation`**            | Operation to execute (discover, collect, prepare-commit or commit).                                                                                                                                            | **true**     | -                                         |
-| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script. Collection requires one literal directory. | **false**    | -                                         |
-| **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping.     | **false**    | `dist`                                    |
-| **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                              | **false**    | `index.js`                                |
-| **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                      | **false**    | `["dependabot","renovate"]`               |
-| **`artifact-name`**        | Artifact name prefix. Run attempt and package identity are appended automatically. Use the same value for collection and commit.                                                                               | **false**    | `action-distributions`                    |
-| **`build-script`**         | Build script name used to discover eligible packages; this action never runs it.                                                                                                                               | **false**    | `build`                                   |
-| **`retention-days`**       | Retention for uploaded artifacts, within the repository policy.                                                                                                                                                | **false**    | `1`                                       |
-| **`max-artifact-size`**    | Maximum serialized artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.                                                                             | **false**    | `20`                                      |
-| **`commit-message`**       | Single-line commit headline. Per-author suffixes and a loop-prevention body trailer are appended.                                                                                                              | **false**    | `build: regenerate action distributions`  |
-| **`workspace`**            | Absolute path of the exact PR head checkout, required for collection.                                                                                                                                          | **false**    | `${{ github.workspace }}`                 |
-| **`artifact-path`**        | Directory for collected or downloaded JSON artifacts.                                                                                                                                                          | **false**    | `${{ runner.temp }}/action-distributions` |
-| **`github-token`**         | GitHub token for API calls. Use a read-only token for collection and an App token only for committing.                                                                                                         | **false**    | `${{ github.token }}`                     |
+| **Input**                  | **Description**                                                                                                                                                                                            | **Required** | **Default**                               |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------- |
+| **`operation`**            | Operation to execute (discover, prepare-check, check, prepare-commit or commit).                                                                                                                           | **true**     | -                                         |
+| **`working-directories`**  | Newline-separated package directories or glob patterns (`*`, `**`, `?`). Empty discovers root and `actions/**` packages with an action manifest and a build script.                                        | **false**    | -                                         |
+| **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping. | **false**    | `dist`                                    |
+| **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                          | **false**    | `index.js`                                |
+| **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                  | **false**    | `["dependabot","renovate"]`               |
+| **`artifact-name`**        | Prefix of ordinary build artifact names, followed by the run ID and a unique suffix.                                                                                                                       | **false**    | `prepare-build`                           |
+| **`build-script`**         | Build script name used to discover eligible packages; this action never runs it.                                                                                                                           | **false**    | `build`                                   |
+| **`max-artifact-size`**    | Maximum compressed and extracted artifact size in MiB (integer from 1 to 128). The writer also enforces this limit across all selected packages.                                                           | **false**    | `20`                                      |
+| **`commit-message`**       | Single-line commit headline. Per-author suffixes and a loop-prevention body trailer are appended.                                                                                                          | **false**    | `build: regenerate action distributions`  |
+| **`workspace`**            | Workspace path preserved in the build artifacts. Defaults to the hosted runner workspace.                                                                                                                  | **false**    | `${{ github.workspace }}`                 |
+| **`artifact-path`**        | Download directory from actions/download-artifact with merge-multiple disabled.                                                                                                                            | **false**    | `${{ runner.temp }}/action-distributions` |
+| **`github-token`**         | GitHub token for API calls. Use a read-only token for preparation and checks, and an App token only for committing.                                                                                        | **false**    | `${{ github.token }}`                     |
 
 <!-- inputs:end -->
 <!-- secrets:start -->
@@ -121,10 +112,10 @@ and commits their output together. It never checks out or executes PR code.
 
 ## Outputs
 
-| **Output**                | **Description**                                                                        |
-| ------------------------- | -------------------------------------------------------------------------------------- |
-| **`working-directories`** | JSON array of package directories selected by discover.                                |
-| **`artifact-ids`**        | Comma-separated validated artifact IDs selected by prepare-commit; empty when skipped. |
+| **Output**                | **Description**                                                                     |
+| ------------------------- | ----------------------------------------------------------------------------------- |
+| **`working-directories`** | JSON array of package directories selected by discover.                             |
+| **`artifact-ids`**        | Comma-separated validated artifact IDs selected by preparation; empty when skipped. |
 
 <!-- outputs:end -->
 <!-- examples:start -->

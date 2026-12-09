@@ -1,6 +1,6 @@
 # ADR 0006: Release public cleanup before internal CI adoption
 
-- Status: Accepted
+- Status: Superseded by [ADR 0007](0007-reuse-normal-build-artifacts.md)
 - Date: 2026-12-07
 - Partially supersedes: [ADR 0005](0005-action-development-contract.md)
 
