@@ -130,7 +130,7 @@ runs:
     - name: Merge coverage with ReportGenerator
       id: coverage
       if: ${{ !cancelled() && steps.collect.outputs.coverage != '' }}
-      uses: danielpalme/ReportGenerator-GitHub-Action@70c37c4d588cff5bf9cf190830c6f01dfcfb884b # 5.6.1
+      uses: danielpalme/ReportGenerator-GitHub-Action@bda4c92e3cde8c572c3ab830ed5caf08ed157460 # 5.6.2
       with:
         reports: ${{ steps.collect.outputs.coverage }}
         targetdir: ${{ steps.directory.outputs.publication-path }}/coverage
