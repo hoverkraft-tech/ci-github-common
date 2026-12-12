@@ -4,10 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { setImmediate } from "node:timers/promises";
-
-const { DiscardFixtures } = await import(
-	process.env.ACTION_ENTRYPOINT || "./index.js"
-);
+import { DiscardFixtures } from "./index.js";
 
 test("cleanup validates the batch before deletion and tolerates delayed artifact names", async (t) => {
 	const temporary = fs.mkdtempSync(path.join(os.tmpdir(), "discard-test-"));

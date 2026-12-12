@@ -1,13 +1,8 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import path from "node:path";
-import { pathToFileURL } from "node:url";
+import { test } from "node:test";
+import { run } from "./index.js";
 
-const { run } = await import(
-	process.env.ACTION_ENTRYPOINT
-		? pathToFileURL(process.env.ACTION_ENTRYPOINT).href
-		: "./index.js"
-);
 const missing = () =>
 	Object.assign(new Error("Artifact not found"), {
 		name: "ArtifactNotFoundError",

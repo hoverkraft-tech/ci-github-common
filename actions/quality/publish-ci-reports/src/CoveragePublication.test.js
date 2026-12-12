@@ -3,10 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { createReportFixture } from "../tests/fixtures/report-fixture.js";
-
-const { CoveragePublication } = await import(
-	process.env.ACTION_ENTRYPOINT || "./index.js"
-);
+import { CoveragePublication } from "./CoveragePublication.js";
 
 describe("CoveragePublication", () => {
 	for (const coverablelines of [0, 1]) {

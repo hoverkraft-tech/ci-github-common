@@ -47,7 +47,7 @@ on:
 permissions: {}
 jobs:
   tests:
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@95420be2b4dc2e832b3e754d8b3779309a4259b2 # 4.0.0
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@3dd979fbf23d337919b7ff1d97148ecb54d94cae # 5.0.0
     permissions:
       actions: read
       contents: read
@@ -70,7 +70,7 @@ jobs:
   reports:
     needs: checks
     if: always()
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
     permissions:
       actions: read
       contents: read
@@ -83,7 +83,7 @@ jobs:
   complete:
     needs: [checks, reports]
     if: always()
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
     permissions: {}
     with:
       job-results: ${{ toJSON(needs) }}

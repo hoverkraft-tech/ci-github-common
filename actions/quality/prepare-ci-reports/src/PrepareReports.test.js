@@ -3,10 +3,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { PrepareReports } from "./PrepareReports.js";
 
-const { PrepareReports } = await import(
-	process.env.ACTION_ENTRYPOINT || "./index.js"
-);
 function createPreparationFixture(t, exec) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "prepare-reports-test-"));
 	t.after(() => fs.rmSync(root, { recursive: true, force: true }));
