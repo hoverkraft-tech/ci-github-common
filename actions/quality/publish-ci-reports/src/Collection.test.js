@@ -1,10 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createReportFixture } from "../tests/fixtures/report-fixture.js";
-
-const { Collection } = await import(
-	process.env.ACTION_ENTRYPOINT || "./index.js"
-);
+import { Collection } from "./Collection.js";
 
 describe("Collection", () => {
 	it("replaces older attempts while retaining other runtimes and distinct executions", (t) => {

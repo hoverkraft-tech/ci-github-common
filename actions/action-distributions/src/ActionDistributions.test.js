@@ -4,14 +4,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { pathToFileURL } from "node:url";
-
-const { ActionDistributions, GENERATED_BY } = await import(
-	process.env.ACTION_ENTRYPOINT
-		? pathToFileURL(process.env.ACTION_ENTRYPOINT)
-		: new URL("./ActionDistributions.js", import.meta.url)
-);
-
+import { ActionDistributions, GENERATED_BY } from "./ActionDistributions.js";
 import { DistributionOptions } from "./DistributionOptions.js";
 
 const WORKSPACE = "/home/runner/work/repo/repo";

@@ -26,7 +26,7 @@ jobs:
             build: '{"artifact":"dist"}'
           - directory: actions/quality/publish-ci-reports
             build: '{"artifact":"dist"}'
-    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@95420be2b4dc2e832b3e754d8b3779309a4259b2 # 4.0.0
+    uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@3dd979fbf23d337919b7ff1d97148ecb54d94cae # 5.0.0
     permissions: &nodejs-ci-permissions
       actions: read
       contents: read

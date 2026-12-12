@@ -16,7 +16,7 @@ runs:
   using: composite
   steps:
     - name: Setup Node.js
-      uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@64632ba90b771d20337b737d8b0ccee0cb7bae58 # 3.1.2
+      uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@3dd979fbf23d337919b7ff1d97148ecb54d94cae # 5.0.0
       with:
         working-directory: ${{ github.action_path }}
 

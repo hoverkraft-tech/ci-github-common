@@ -9,8 +9,7 @@
 	},
 	"scripts": {
 		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js' src/*.test.js",
-		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js -o dist --target es2022 --no-cache --minify --license licenses.txt && cp node_modules/ctrf/dist/ctrf-schema-*.json dist/",
-		"test:distribution": "node --test src/PrepareReports.test.js"
+		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js -o dist --target es2022 --no-cache --minify --license licenses.txt && cp node_modules/ctrf/dist/ctrf-schema-*.json dist/"
 	},
 	"dependencies": {
 		"ctrf": "0.6.0",

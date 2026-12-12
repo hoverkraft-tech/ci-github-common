@@ -3,10 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { createReportFixture } from "../tests/fixtures/report-fixture.js";
-
-const { ReportPresentation } = await import(
-	process.env.ACTION_ENTRYPOINT || "./index.js"
-);
+import { ReportPresentation } from "./ReportPresentation.js";
 
 async function render(fixture, collection, options = {}) {
 	fs.writeFileSync(

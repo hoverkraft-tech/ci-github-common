@@ -3,10 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 import { createReportFixture } from "../tests/fixtures/report-fixture.js";
-
-const { CollectReports } = await import(
-	process.env.ACTION_ENTRYPOINT || "./index.js"
-);
+import { CollectReports } from "./CollectReports.js";
 
 describe("CollectReports", () => {
 	for (const [scenario, coverage, native, repository, expectedComment] of [
