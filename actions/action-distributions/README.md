@@ -35,7 +35,7 @@ The writer validates the originating run, author, current PR head and allowed pa
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
+- uses: hoverkraft-tech/ci-github-common/actions/action-distributions@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
   with:
     # Operation to execute (discover, prepare-check, check, prepare-commit or commit).
     # This input is required.
