@@ -22,80 +22,65 @@
 
 ## Overview
 
-Commit action distributions produced by normal CI for authorized automation PRs.
-This trusted workflow_run writer never checks out or executes PR code.
+Compare or commit distributions produced by normal Node.js CI.
 
-### Repository setup
+### CI setup
 
-Run each action package through ci-github-nodejs/continuous-integration.yml.
-Its build job uploads generated dist/ before checking committed output. No
-dedicated rebuild workflow or package-manager configuration is needed here.
-Other CI can call actions/action-distributions with operation: collect and one
-literal working-directories value after a successful build of the exact PR head.
-Keep that step under the default success condition, before any stale-output check.
+Call ci-github-nodejs/continuous-integration.yml for each package with
+build: '{"artifact":"dist"}'. Then call this workflow with needs pointing to
+that CI job. It compares the ordinary build artifacts with committed output,
+including deleted chunks. A stale distribution fails with the paths to rebuild.
+No collection step, second upload, custom test script or separate build is needed.
+Keep package tests and dedicated action integration tests in normal CI.
+
+Build artifacts must preserve the hosted runner workspace layout, as the Node.js
+workflow does by default. Each artifact contains one package's complete output
+(or all configured outputs of a workspace package). Container filesystem layouts
+are not supported. Other artifact files cannot expand the allowed write paths.
+
+### Automated commits
 
 Copy the [writer caller](https://github.com/hoverkraft-tech/ci-github-common/blob/main/.github/workflows/__commit-action-distributions.yml).
 Set workflow_run.workflows to the unique, exact name of the normal pull_request
 CI workflow. Merge the caller into the default branch before testing publication.
 Provide CI_BOT_APP_CLIENT_ID and CI_BOT_APP_PRIVATE_KEY for an App installed with
 contents write, actions read and pull requests read on the consumer repository.
-The read-only CI jobs receive no App key. GitHub.com is required for self-references.
+Normal CI receives no App key. The writer never checks out or executes PR code.
+GitHub.com is required for self-references.
 
-### Package and author policy
+Defaults discover root and actions/** packages with an action manifest and a
+build script. Only dist/ output is eligible; each directory must include index.js.
+Working-directories and output-directory accept newline-separated paths or globs.
+The writer resolves them against the trusted PR base. New packages become eligible
+for automatic commits after reaching the default branch. Comparison uses the tested
+revision, so it also checks new packages and human or fork PRs.
 
-Defaults discover root and `actions/**` packages with an action manifest and a build
-script, and allow changes only under their dist/ directories. Each output must
-include index.js; license files and chunks are included when generated. Override
-working-directories with newline-separated literal directories or glob patterns.
-Output-directory supports multiple directories and patterns relative to each
-package, for example `actions/**/dist` for a workspace root. Patterns resolve only
-against committed directories at the trusted PR base. Selected paths must not
-overlap. New packages become eligible after reaching the default branch.
+Pull-request-authors defaults to ["dependabot","renovate"]. Presets verify logins,
+immutable IDs and branch prefixes. Hoverkraft uses ["dependabot","renovate","hoverkraft"].
+Custom entries require `login` and `id`; branch-prefix and commit-message-suffix are optional.
+Dependabot commits include [dependabot skip]. Configure Renovate's gitIgnoredAuthors
+with the writer's actual author email (Hoverkraft: 128996893+hoverkraft-bot[bot]@users.noreply.github.com).
+A generated-commit trailer prevents loops. New commits trigger normal CI.
 
-Match collection and writer settings when overriding output-directory,
-required-files, artifact-name or max-artifact-size. An empty required-files input
-accepts any nonempty output. The writer always enforces its own trusted policy;
-PR manifests or artifacts cannot expand the write scope.
+### Recovery and limits
 
-Pull-request-authors defaults to ["dependabot","renovate"]. Presets validate the
-creator and originating actor by login and immutable numeric ID, plus branch
-prefix. Hoverkraft uses ["dependabot","renovate","hoverkraft"]. Custom rules
-require `login` and `id`, with optional `branch-prefix` and `commit-message-suffix`.
-Verify IDs using `gh api 'users/ACCOUNT_LOGIN' --jq .id`.
+A completed success or failure can supply output: a freshness check can fail after
+a successful build. Cancelled, superseded, stale-head and unauthorized runs cannot
+publish. The writer checks the originating workflow against its default-branch
+configuration and rechecks the current PR head before one atomic commit.
 
-Dependabot commits include [dependabot skip] so it can rebase. For Renovate, add
-the writer's actual author email to [gitIgnoredAuthors](https://docs.renovatebot.com/configuration-options/#gitignoredauthors).
-Hoverkraft uses 128996893+hoverkraft-bot[bot]@users.noreply.github.com.
-A generated-commit trailer prevents loops even when Renovate and the writer share
-an App. The new commit triggers normal CI; no CI skip or automatic merge is used.
+Only artifacts created during the current run attempt are selected. Missing,
+expired or ambiguous output fails closed; rerun all CI jobs after a partial rerun.
+Keep build artifact retention long enough for the writer to finish.
 
-### Publication and recovery
+The compressed download and extracted output limits default to 20 MiB, configurable
+up to 128 MiB. Output is limited to 1,000 regular files and 50 MiB per file.
+Symlinks and truncated repository listings are rejected. Stale chunks are deleted
+only inside the trusted allowlist. Changes above 20 MiB use Git blob uploads and a
+guarded, non-forced branch update, which does not automatically sign commits.
+Check App installation and repository signature rules for publication failures.
 
-The writer accepts a completed CI attempt with success or failure: a successful
-build can produce valid output while the stale-distribution check fails. Failed
-builds never reach collection. Missing output for any affected package blocks
-the entire commit. Cancelled, superseded and stale-head runs cannot publish.
-
-Workflow identity comes from the writer caller at its default-branch revision.
-Its workflow_run filter must resolve to one exact pull_request workflow path.
-Author, same-repository branch, default target branch, open PR and current head
-are rechecked before committing. Artifacts are treated as bytes, never executed.
-Every path and package payload is validated; stale chunks are deleted only
-within the trusted allowlist. One atomic commit covers all affected packages.
-
-Partial reruns cannot reuse earlier-attempt artifacts. If output is missing or
-expired, rerun all CI jobs. Collection retains artifacts for one day by default.
-A closed or updated PR is skipped. Conflicting writes fail without force-pushing.
-For token or commit failures, check App installation, permissions and repository
-rules. No PAT fallback is used.
-
-The combined JSON payload defaults to 20 MiB (configurable up to 128 MiB), with
-at most 1,000 regular files and 50 MiB per file. Symlinks, executable distribution
-files and truncated API listings are rejected. Changes above 20 MiB use Git blob
-uploads and a guarded non-forced branch update; that API does not automatically
-sign commits. Account for signature rules before enabling large artifacts.
-
-See [ADR 0002](../../docs/adr/0002-audit-action-dependency-distributions.md).
+See [ADR 0007](../../docs/adr/0007-reuse-normal-build-artifacts.md).
 
 ### Permissions
 
@@ -117,7 +102,7 @@ on:
 permissions: {}
 jobs:
   action-distributions:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/action-distributions.yml@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/action-distributions.yml@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
     permissions:
       actions: read
       contents: read
@@ -141,15 +126,15 @@ jobs:
       # Default: `["dependabot","renovate"]`
       pull-request-authors: '["dependabot","renovate"]'
 
-      # Artifact name prefix shared with CI collection. Run attempt and package identity are appended automatically.
-      # Default: `action-distributions`
-      artifact-name: action-distributions
+      # Prefix of ordinary build artifact names, followed by the run ID and a unique suffix.
+      # Default: `prepare-build`
+      artifact-name: prepare-build
 
       # Build script name used to discover eligible packages; this workflow never runs it.
       # Default: `build`
       build-script: build
 
-      # Maximum serialized artifact size in MiB (integer from 1 to 128). Applied to all affected packages together.
+      # Maximum compressed and extracted artifact size in MiB (integer from 1 to 128). Applied to all affected packages together.
       # Default: `20`
       max-artifact-size: 20
 
@@ -174,9 +159,9 @@ jobs:
 | **`output-directory`**     | Newline-separated generated directories or glob patterns (`*`, `**`, `?`) relative to each package. Patterns select committed directories from the trusted base revision; matches must be non-overlapping. | **false**    | **string** | `dist`                                   |
 | **`required-files`**       | Newline-separated files required in every generated directory. Empty accepts any nonempty output.                                                                                                          | **false**    | **string** | `index.js`                               |
 | **`pull-request-authors`** | JSON array of dependabot, renovate or hoverkraft presets, or objects with login, numeric account ID and optional branch-prefix and commit-message-suffix.                                                  | **false**    | **string** | `["dependabot","renovate"]`              |
-| **`artifact-name`**        | Artifact name prefix shared with CI collection. Run attempt and package identity are appended automatically.                                                                                               | **false**    | **string** | `action-distributions`                   |
+| **`artifact-name`**        | Prefix of ordinary build artifact names, followed by the run ID and a unique suffix.                                                                                                                       | **false**    | **string** | `prepare-build`                          |
 | **`build-script`**         | Build script name used to discover eligible packages; this workflow never runs it.                                                                                                                         | **false**    | **string** | `build`                                  |
-| **`max-artifact-size`**    | Maximum serialized artifact size in MiB (integer from 1 to 128). Applied to all affected packages together.                                                                                                | **false**    | **number** | `20`                                     |
+| **`max-artifact-size`**    | Maximum compressed and extracted artifact size in MiB (integer from 1 to 128). Applied to all affected packages together.                                                                                  | **false**    | **number** | `20`                                     |
 | **`commit-message`**       | Single-line commit headline. Per-author suffixes and a loop-prevention body trailer are appended.                                                                                                          | **false**    | **string** | `build: regenerate action distributions` |
 | **`github-app-client-id`** | Client ID of the GitHub App installed on the caller repository with contents write and actions and pull requests read access.                                                                              | **false**    | **string** | -                                        |
 

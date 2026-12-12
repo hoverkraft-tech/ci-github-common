@@ -14,6 +14,8 @@ const { ActionDistributions, GENERATED_BY } = await import(
 
 import { DistributionOptions } from "./DistributionOptions.js";
 
+const WORKSPACE = "/home/runner/work/repo/repo";
+const STARTED = "2026-12-12T10:00:00Z";
 const PACKAGE = "actions/example";
 const SHA = "a".repeat(40);
 const TRUSTED_SHA = "c".repeat(40);
@@ -94,10 +96,8 @@ function fixture(t, options = {}) {
 		artifacts: [
 			{
 				id: 20,
-				name: new DistributionOptions(options).artifact(
-					2,
-					options.workingDirectories ?? PACKAGE,
-				),
+				name: `${options.artifactName ?? "prepare-build"}-10-example`,
+				created_at: "2026-12-12T10:01:00Z",
 				expired: false,
 				size_in_bytes: 300,
 			},
@@ -128,6 +128,9 @@ function fixture(t, options = {}) {
 				}),
 				getWorkflow: async () => ({ data: state.workflow }),
 				listWorkflowRunArtifacts: async () => state.artifacts,
+				getWorkflowRunAttempt: async () => ({
+					data: { ...state.run, run_started_at: STARTED },
+				}),
 			},
 			git: {
 				getTree: async (request) => {
@@ -179,12 +182,17 @@ function fixture(t, options = {}) {
 	fs.mkdirSync(filename);
 	const write = (
 		files = [file("index.js"), file("licenses.txt")],
-		directory = automation.options.directories[0] ?? PACKAGE,
-	) =>
-		fs.writeFileSync(
-			path.join(filename, `${automation.options.artifact(2, directory)}.json`),
-			JSON.stringify(files),
-		);
+		artifact = state.artifacts[0].name,
+	) => {
+		const target = path.join(filename, artifact);
+		fs.rmSync(target, { recursive: true, force: true });
+		fs.mkdirSync(target, { recursive: true });
+		for (const file of files) {
+			const dest = path.join(target, WORKSPACE.slice(1), file.path);
+			fs.mkdirSync(path.dirname(dest), { recursive: true });
+			fs.writeFileSync(dest, Buffer.from(file.contents, "base64"));
+		}
+	};
 	return { automation, state, context, temporary, filename, write, github };
 }
 
@@ -197,7 +205,7 @@ test("commits additions, changes and deletions together with an atomic head guar
 		{ path: "README.md", type: "blob", mode: "100644", sha: SHA },
 	];
 	write([file("index.js"), file("licenses.txt"), file("chunk.js")]);
-	await automation.commit(filename);
+	await automation.commit(filename, WORKSPACE);
 	assert.deepEqual(state.commits, [
 		{
 			branch: { repositoryNameWithOwner: "owner/repo", branchName: BRANCH },
@@ -207,7 +215,7 @@ test("commits additions, changes and deletions together with an atomic head guar
 				body: GENERATED_BY,
 			},
 			fileChanges: {
-				additions: [file("index.js"), file("chunk.js")],
+				additions: [file("chunk.js"), file("index.js")],
 				deletions: [{ path: `${PACKAGE}/dist/obsolete.js` }],
 			},
 		},
@@ -219,7 +227,7 @@ test("unchanged distributions do not create a commit", async (t) => {
 	const { automation, state, filename, write } = fixture(t);
 	state.tree.tree = [blob(file("index.js")), blob(file("licenses.txt"))];
 	write();
-	await automation.commit(filename);
+	await automation.commit(filename, WORKSPACE);
 	assert.equal(state.commits.length, 0);
 });
 
@@ -308,7 +316,7 @@ for (const [name, mutate] of [
 		const { automation, state, filename } = fixture(t);
 		mutate(state);
 		await automation.prepare();
-		await automation.commit(filename);
+		await automation.commit(filename, WORKSPACE);
 		assert.equal(state.outputs["artifact-ids"], undefined);
 		assert.equal(state.commits.length, 0);
 	});
@@ -318,7 +326,8 @@ test("selects only the artifact from the completed current attempt", async (t) =
 	const { automation, state } = fixture(t);
 	state.artifacts.push({
 		id: 19,
-		name: "action-distributions-1",
+		name: "prepare-build-10-previous",
+		created_at: "2026-12-12T09:00:00Z",
 		expired: false,
 	});
 	await automation.prepare();
@@ -381,15 +390,13 @@ for (const [name, files] of [
 		"other package",
 		[{ path: "actions/other/dist/index.js", contents: encode("bad") }],
 	],
-	["duplicate path", [file("index.js"), file("index.js")]],
-	["invalid encoding", [{ path: `${PACKAGE}/dist/index.js`, contents: "%%%" }]],
 	["missing entrypoint", [file("licenses.txt")]],
 	["empty artifact", []],
 ]) {
 	test(`rejects ${name} before any commit`, async (t) => {
 		const { automation, state, filename, write } = fixture(t);
 		write(files);
-		await assert.rejects(automation.commit(filename));
+		await assert.rejects(automation.commit(filename, WORKSPACE));
 		assert.equal(state.commits.length, 0);
 	});
 }
@@ -398,7 +405,7 @@ test("refuses truncated trees and symlink distributions", async (t) => {
 	const { automation, state, filename, write } = fixture(t);
 	write();
 	state.tree.truncated = true;
-	await assert.rejects(automation.commit(filename), /truncated/);
+	await assert.rejects(automation.commit(filename, WORKSPACE), /truncated/);
 	state.tree.truncated = false;
 	state.tree.tree = [
 		{
@@ -408,7 +415,7 @@ test("refuses truncated trees and symlink distributions", async (t) => {
 			sha: SHA,
 		},
 	];
-	await assert.rejects(automation.commit(filename), /file mode/);
+	await assert.rejects(automation.commit(filename, WORKSPACE), /file mode/);
 });
 
 test("propagates an atomic commit conflict without retrying or forcing", async (t) => {
@@ -421,7 +428,7 @@ test("propagates an atomic commit conflict without retrying or forcing", async (
 		attempts++;
 		throw new Error("Expected head mismatch");
 	};
-	await assert.rejects(automation.commit(filename), /head mismatch/);
+	await assert.rejects(automation.commit(filename, WORKSPACE), /head mismatch/);
 	assert.equal(attempts, 1);
 });
 
@@ -444,23 +451,28 @@ test("requires every affected package from the current attempt before committing
 	state.files.push({ filename: "actions/other/package-lock.json" });
 	state.run.conclusion = "failure";
 	write();
-	await assert.rejects(automation.prepare(), /actions\/other/);
-	await assert.rejects(automation.commit(filename), /ENOENT/);
+	await automation.prepare();
+	await assert.rejects(
+		automation.commit(filename, WORKSPACE),
+		/Missing required/,
+	);
 	state.artifacts.push({
 		...state.artifacts[0],
 		id: 21,
-		name: automation.options.artifact(1, "actions/other"),
+		name: "prepare-build-10-other",
+		created_at: "2026-12-12T09:00:00Z",
 	});
-	await assert.rejects(automation.prepare(), /this attempt/);
-	state.artifacts[1].name = automation.options.artifact(2, "actions/other");
+	await automation.prepare();
+	assert.equal(state.outputs["artifact-ids"], "20");
+	state.artifacts[1].created_at = "2026-12-12T10:01:00Z";
 	const other = {
 		path: "actions/other/dist/index.js",
 		contents: encode("other"),
 	};
-	write([other], "actions/other");
+	write([other], "prepare-build-10-other");
 	await automation.prepare();
 	assert.equal(state.outputs["artifact-ids"], "20,21");
-	await automation.commit(filename);
+	await automation.commit(filename, WORKSPACE);
 	assert.equal(state.commits.length, 1);
 	assert.deepEqual(state.commits[0].fileChanges.additions, [
 		file("index.js"),
@@ -477,49 +489,8 @@ test("one package artifact cannot supply another package's output", async (t) =>
 		file("index.js"),
 		{ path: "actions/other/dist/index.js", contents: encode("other") },
 	]);
-	await assert.rejects(automation.commit(filename), /outside allowed/);
+	await assert.rejects(automation.commit(filename, WORKSPACE), /one package/);
 	assert.equal(state.commits.length, 0);
-});
-
-test("collects existing output without installing or running package scripts", async (t) => {
-	const { automation, temporary, filename, state } = fixture(t);
-	const directory = path.join(temporary, PACKAGE);
-	fs.mkdirSync(path.join(directory, "dist"), { recursive: true });
-	fs.writeFileSync(
-		path.join(directory, "package.json"),
-		JSON.stringify({ scripts: { build: "exit 99", preinstall: "exit 99" } }),
-	);
-	fs.writeFileSync(
-		path.join(directory, "dist/index.js"),
-		"module.exports = 42;",
-	);
-	await automation.run("collect", {
-		workspace: temporary,
-		artifactPath: filename,
-		attempt: 2,
-	});
-	assert.deepEqual(
-		automation.readPayload(state.outputs["artifact-path"], [PACKAGE]),
-		[file("index.js", "module.exports = 42;")],
-	);
-	await automation.commit(filename);
-	assert.equal(state.commits.length, 1);
-});
-
-test("collection rejects incomplete output and symlinks before upload", async (t) => {
-	const { automation, temporary, filename, state } = fixture(t);
-	const directory = path.join(temporary, PACKAGE, "dist");
-	fs.mkdirSync(directory, { recursive: true });
-	const collect = () =>
-		automation.run("collect", {
-			workspace: temporary,
-			artifactPath: filename,
-			attempt: 2,
-		});
-	await assert.rejects(collect(), /file count/);
-	fs.symlinkSync("/etc/hosts", path.join(directory, "index.js"));
-	await assert.rejects(collect(), /symlinks/);
-	assert.deepEqual(state.outputs, {});
 });
 
 for (const [name, options] of [
@@ -579,19 +550,19 @@ for (const author of [
 		context.payload.pull_request = structuredClone(state.pr);
 		state.workflow.path = state.run.path = ".github/workflows/custom-build.yml";
 		state.definitions[1].name = "custom-build.yml";
-		state.artifacts[0].name = automation.options.artifact(2, PACKAGE);
+		state.artifacts[0].name = "custom-bundle-10-example";
 		context.eventName = "workflow_run";
 		await automation.prepare();
 		assert.equal(state.outputs["artifact-ids"], "20");
 		write();
-		await automation.commit(filename);
+		await automation.commit(filename, WORKSPACE);
 		assert.equal(state.commits[0].message.headline, "build: update bundles");
 		assert.equal(state.commits[0].message.body, GENERATED_BY);
 		state.message = `${state.commits[0].message.headline}\n\n${GENERATED_BY}`;
 		state.outputs = {};
 		context.eventName = "workflow_run";
 		await automation.prepare();
-		await automation.commit(filename);
+		await automation.commit(filename, WORKSPACE);
 		assert.equal(state.outputs["artifact-ids"], undefined);
 		assert.equal(
 			state.commits.length,
@@ -610,32 +581,29 @@ for (const target of ["author", "actor"]) {
 			context.payload.sender.id = 123;
 		}
 		await automation.prepare();
-		await automation.commit(filename);
+		await automation.commit(filename, WORKSPACE);
 		assert.deepEqual(state.outputs, {});
 		assert.equal(state.commits.length, 0);
 	});
 }
 
-test("collects and commits a root action with custom output and required files", async (t) => {
-	const { automation, state, temporary, filename } = fixture(t, {
+test("commits a root action with custom output and required files", async (t) => {
+	const { automation, state, filename, write } = fixture(t, {
 		workingDirectories: ".",
 		outputDirectory: "lib/bundle",
 		requiredFiles: "main.cjs\nNOTICE",
 	});
-	const destination = path.join(temporary, "lib/bundle");
-	fs.mkdirSync(destination, { recursive: true });
-	fs.writeFileSync(path.join(destination, "main.cjs"), "export default 42;");
+	const files = [
+		{ path: "lib/bundle/main.cjs", contents: encode("export default 42;") },
+	];
+	write(files);
 	await assert.rejects(
-		automation.collect({ workspace: temporary, output: filename, attempt: 2 }),
+		automation.commit(filename, WORKSPACE),
 		/Missing required/,
 	);
-	fs.writeFileSync(path.join(destination, "NOTICE"), "MIT");
-	await automation.collect({
-		workspace: temporary,
-		output: filename,
-		attempt: 2,
-	});
-	await automation.commit(filename);
+	files.push({ path: "lib/bundle/NOTICE", contents: encode("MIT") });
+	write(files);
+	await automation.commit(filename, WORKSPACE);
 	assert.deepEqual(
 		state.commits[0].fileChanges.additions.map((entry) => entry.path),
 		["lib/bundle/NOTICE", "lib/bundle/main.cjs"],
@@ -649,7 +617,7 @@ test("an artifact cannot expand the trusted writer's output directory", async (t
 		outputDirectory: "bundle",
 	});
 	write();
-	await assert.rejects(automation.commit(filename), /outside allowed/);
+	await assert.rejects(automation.commit(filename, WORKSPACE), /file count/);
 	assert.equal(state.commits.length, 0);
 });
 
@@ -658,11 +626,14 @@ test("an empty required-files input still requires output for each affected pack
 		requiredFiles: "",
 	});
 	write([file("custom.cjs")]);
-	await automation.commit(filename);
+	await automation.commit(filename, WORKSPACE);
 	assert.equal(state.commits.length, 1);
 	automation.options.directories.push("actions/other");
 	state.files.push({ filename: "actions/other/package.json" });
-	await assert.rejects(automation.commit(filename), /ENOENT/);
+	await assert.rejects(
+		automation.commit(filename, WORKSPACE),
+		/Missing required/,
+	);
 });
 
 test("the action entrypoint prepares and commits the validated artifact", async (t) => {
@@ -670,7 +641,10 @@ test("the action entrypoint prepares and commits the validated artifact", async 
 	await automation.run("prepare-commit");
 	assert.equal(state.outputs["artifact-ids"], "20");
 	write();
-	await automation.run("commit", { artifactPath: filename });
+	await automation.run("commit", {
+		artifactPath: filename,
+		workspace: WORKSPACE,
+	});
 	assert.equal(state.commits.length, 1);
 	assert.equal(state.commits[0].expectedHeadOid, SHA);
 });
@@ -735,7 +709,10 @@ test("automatic writer discovery uses only base manifests and rejects newly intr
 		...[file("index.js"), file("licenses.txt")],
 		{ path: "actions/untrusted/dist/index.js", contents: encode("untrusted") },
 	]);
-	await assert.rejects(automation.commit(filename), /outside allowed/);
+	await assert.rejects(
+		automation.commit(filename, WORKSPACE),
+		/outside allowed/,
+	);
 	assert.deepEqual(discoveryRefs, [state.pr.base.sha]);
 	assert.equal(state.commits.length, 0);
 });
@@ -866,7 +843,7 @@ for (const [name, mutate, message] of [
 		const { automation, state, filename } = fixture(t);
 		mutate(state);
 		await assert.rejects(automation.prepare(), message);
-		await assert.rejects(automation.commit(filename), message);
+		await assert.rejects(automation.commit(filename, WORKSPACE), message);
 		assert.deepEqual(state.outputs, {});
 		assert.deepEqual(state.commits, []);
 	});
@@ -895,9 +872,9 @@ test("supports the workflow path as its default name and a scalar filter", async
 });
 
 for (const outputPattern of [false, true]) {
-	test(`collects and commits workspace outputs with glob=${outputPattern}`, async (t) => {
+	test(`commits complete workspace outputs with glob=${outputPattern}`, async (t) => {
 		const outputs = ["actions/a/dist", "actions/b/dist"];
-		const { automation, temporary, filename, state } = fixture(t, {
+		const { automation, filename, state, write } = fixture(t, {
 			workingDirectories: ".",
 			outputDirectory: outputPattern ? "actions/**/dist" : outputs.join("\n"),
 		});
@@ -907,17 +884,13 @@ for (const outputPattern of [false, true]) {
 			type: "tree",
 			mode: "040000",
 		}));
-		for (const output of outputs) {
-			fs.mkdirSync(path.join(temporary, output), { recursive: true });
-			fs.writeFileSync(path.join(temporary, output, "index.js"), "bundle");
-		}
-		await automation.collect({
-			workspace: temporary,
-			output: filename,
-			attempt: 2,
-		});
-		await automation.commit(filename);
-		assert.equal(state.commits.length, 1);
+		write(
+			outputs.map((output) => ({
+				path: `${output}/index.js`,
+				contents: encode("bundle"),
+			})),
+		);
+		await automation.commit(filename, WORKSPACE);
 		assert.deepEqual(
 			state.commits[0].fileChanges.additions.map((file) => file.path),
 			outputs.map((output) => `${output}/index.js`),
@@ -979,7 +952,7 @@ for (const outputDirectory of [
 			],
 		]) {
 			write(files);
-			await assert.rejects(automation.commit(filename));
+			await assert.rejects(automation.commit(filename, WORKSPACE));
 		}
 		assert.deepEqual(state.commits, []);
 		state.files = allowed.map(({ path: filename }) => ({ filename }));
@@ -1008,7 +981,7 @@ test("glob publication removes stale chunks only inside directories from the tru
 	];
 	write([file("index.js")]);
 	// Act
-	await automation.commit(filename);
+	await automation.commit(filename, WORKSPACE);
 	// Assert
 	assert.deepEqual(state.commits[0].fileChanges, {
 		additions: [file("index.js")],
@@ -1052,7 +1025,7 @@ test("large artifacts use blob publication with a guarded single commit", async 
 	};
 	write([file("index.js", "x".repeat(16 * 1024 * 1024)), file("licenses.txt")]);
 	// Act
-	await automation.commit(filename);
+	await automation.commit(filename, WORKSPACE);
 	// Assert
 	assert.equal(state.commits.length, 0);
 	assert.equal(calls.filter(([name]) => name === "commit").length, 1);
@@ -1077,10 +1050,71 @@ test("the trusted writer enforces its own size limit before reading an oversized
 	const { automation, state, filename, write } = fixture(t, {
 		maxArtifactSize: 1,
 	});
-	write([file("index.js", "a".repeat(1024 * 1024))]);
+	write([file("index.js", "a".repeat(1024 * 1024 + 1))]);
 	// Act
-	const result = automation.commit(filename);
+	const result = automation.commit(filename, WORKSPACE);
 	// Assert
 	await assert.rejects(result, /size limit/);
 	assert.deepEqual(state.commits, []);
+});
+
+for (const kind of ["duplicate", "symlink"]) {
+	test(`rejects ${kind} downloaded output before committing`, async (t) => {
+		const { automation, state, filename, write } = fixture(t);
+		write();
+		if (kind === "duplicate")
+			write([file("index.js")], "prepare-build-10-other");
+		else {
+			const target = path.join(
+				filename,
+				state.artifacts[0].name,
+				WORKSPACE.slice(1),
+				PACKAGE,
+				"dist/index.js",
+			);
+			fs.rmSync(target);
+			fs.symlinkSync("/etc/hosts", target);
+		}
+		await assert.rejects(
+			automation.commit(filename, WORKSPACE),
+			/Duplicate|symlinks/,
+		);
+		assert.deepEqual(state.commits, []);
+	});
+}
+
+test("read-only comparison checks a human fork PR and reports stale chunks without committing", async (t) => {
+	const { automation, state, context, filename, write } = fixture(t);
+	context.eventName = "pull_request";
+	context.payload.pull_request.user = { login: "human", id: 123 };
+	context.payload.pull_request.head.repo.full_name = "fork/repo";
+	state.tree.tree = [blob(file("index.js")), blob(file("licenses.txt"))];
+	write();
+	await automation.run("prepare-check");
+	assert.equal(state.outputs["artifact-ids"], "20");
+	await automation.run("check", {
+		artifactPath: filename,
+		workspace: WORKSPACE,
+	});
+	state.tree.tree.push(blob(file("obsolete.js")));
+	await assert.rejects(
+		automation.run("check", { artifactPath: filename, workspace: WORKSPACE }),
+		/obsolete.js/,
+	);
+	assert.deepEqual(state.commits, []);
+});
+
+test("a partial rerun cannot select an earlier build even with the same run ID", async (t) => {
+	const { automation, state } = fixture(t);
+	state.artifacts[0].created_at = "2026-12-12T09:59:59Z";
+	await assert.rejects(automation.prepare(), /rerun all CI jobs/);
+	assert.deepEqual(state.outputs, {});
+});
+
+test("accepts the official downloader's flattened single-artifact layout", async (t) => {
+	const { automation, state, filename, write } = fixture(t);
+	write();
+	const single = path.join(filename, state.artifacts[0].name);
+	await automation.commit(single, WORKSPACE);
+	assert.equal(state.commits.length, 1);
 });

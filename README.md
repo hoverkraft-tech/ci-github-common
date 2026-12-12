@@ -22,7 +22,7 @@ See the [documentation](docs/README.md) for detailed guides.
 
 ### Workflow & repository automation
 
-- [Action distributions](actions/action-distributions/README.md) - builds and commits generated Node.js action bundles with validated pull request policies.
+- [Action distributions](actions/action-distributions/README.md) - compares and commits existing Node.js build artifacts with validated pull request policies.
 - [Checkout](actions/checkout/README.md) - event-aware drop-in replacement for `actions/checkout` that supports issue comment triggers.
 - [Create and merge pull request](actions/create-and-merge-pull-request/README.md) - opens a pull request and merges it with the configured strategy and GitHub Actions bot identity.
 - [Create or update comment](actions/create-or-update-comment/README.md) - adds or updates comments on issues and pull requests idempotently.
@@ -42,7 +42,6 @@ See the [documentation](docs/README.md) for detailed guides.
 - [Publish CI reports](actions/quality/publish-ci-reports/README.md) - prepares consolidated report files and publishes lint/test annotations.
 - [Discard report fixtures](actions/quality/discard-report-fixtures/README.md) - removes verified negative fixtures during action integration tests.
 - [Lint pull request title](actions/quality/lint-pull-request-title/README.md) - checks pull request titles against the common Conventional Commits policy.
-- [Test action distribution](actions/quality/test-action-distribution/README.md) - checks a bundle against package-owned contract tests in isolation.
 
 ### Repository insights & utilities
 
@@ -61,7 +60,7 @@ See the [documentation](docs/README.md) for detailed guides.
 ### Quality gates
 
 - [Check jobs](.github/workflows/check-jobs.md) - requires successful CI jobs and rejects unexpected skips.
-- [Action distributions](.github/workflows/action-distributions.md) - regenerates committed action bundles in dependency pull requests.
+- [Action distributions](.github/workflows/action-distributions.md) - checks built action bundles and commits authorized dependency updates.
 - [Publish CI reports](.github/workflows/publish-ci-reports.md) - consolidates lint, tests and coverage into one CI comment and publishes validated coverage.
 - [Linter](.github/workflows/linter.md) - runs Super Linter and shared formatting checks across the repository.
 - [Semantic pull request](.github/workflows/semantic-pull-request.md) - enforces semantic pull request titles before merging.
