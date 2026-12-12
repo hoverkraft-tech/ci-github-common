@@ -102,7 +102,7 @@ on:
 permissions: {}
 jobs:
   action-distributions:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/action-distributions.yml@ab5ca248ec48a35ec4dff02cb46bfab11b04acf1 # 6.0.1
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/action-distributions.yml@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
     permissions:
       actions: read
       contents: read

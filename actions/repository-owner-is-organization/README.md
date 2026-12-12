@@ -38,7 +38,7 @@ Action to check if the repository owner is an organization.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/repository-owner-is-organization@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/repository-owner-is-organization@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
   with:
     # GitHub token for fetching users API.
     # Default: `${{ github.token }}`

@@ -53,7 +53,7 @@ on:
 permissions: {}
 jobs:
   need-fix-to-issue:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/need-fix-to-issue.yml@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/need-fix-to-issue.yml@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
     permissions:
       contents: read
       issues: write

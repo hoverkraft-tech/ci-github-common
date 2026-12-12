@@ -38,7 +38,7 @@ Action to slugify a given string value.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/slugify@090e43bce59e58fdb6b7a768a4b003a922ea7ebf # 6.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/slugify@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
   with:
     # The value to slugify.
     # This input is required.
