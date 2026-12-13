@@ -1,6 +1,5 @@
 {
 	"name": "publish-ci-reports",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Collect CI reports and publish results and coverage",
 	"type": "module",
