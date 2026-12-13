@@ -34,7 +34,7 @@ on:
 permissions: {}
 jobs:
   check-jobs:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/check-jobs.yml@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
     with:
       # JSON needs or jobs context. Reusable groups expose their complete jobs context as a job-results output, which is validated along with the group and publication outcomes.
       # This input is required.
