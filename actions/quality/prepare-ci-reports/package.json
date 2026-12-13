@@ -1,6 +1,5 @@
 {
 	"name": "prepare-ci-reports",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Validate native reports and prepare CI artifacts",
 	"type": "module",

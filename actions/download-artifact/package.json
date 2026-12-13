@@ -1,6 +1,5 @@
 {
 	"name": "download-artifact",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Download artifact IDs with bounded retries for delayed availability",
 	"type": "module",

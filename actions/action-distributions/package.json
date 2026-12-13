@@ -1,6 +1,5 @@
 {
 	"name": "action-distributions",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Compare and commit built action distributions with validated PR policy",
 	"type": "module",

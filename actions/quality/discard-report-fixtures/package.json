@@ -1,6 +1,5 @@
 {
 	"name": "discard-report-fixtures",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Validate and remove negative reporting fixtures from the current run",
 	"type": "module",

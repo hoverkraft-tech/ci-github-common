@@ -1,6 +1,5 @@
 {
 	"name": "lint-pull-request-title",
-	"version": "1.0.0",
 	"private": true,
 	"description": "Validate pull request titles with the common Conventional Commits policy",
 	"type": "module",
