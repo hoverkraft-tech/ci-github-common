@@ -180,7 +180,7 @@ on:
 permissions: {}
 jobs:
   publish-ci-reports:
-    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
+    uses: hoverkraft-tech/ci-github-common/.github/workflows/publish-ci-reports.yml@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
     permissions:
       actions: read
       code-quality: write

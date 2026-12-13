@@ -46,7 +46,7 @@ permissions:
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/create-or-update-comment@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/create-or-update-comment@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
   with:
     # The comment title.
     # Must be static and unique, will be used to retrieve the comment if exists already.

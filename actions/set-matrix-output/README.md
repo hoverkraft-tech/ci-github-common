@@ -43,7 +43,7 @@ This strategy effectively prevents any clashes or overwrites, maintaining the in
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/set-matrix-output@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
   with:
     # The matrix output to set.
     # This input is required.

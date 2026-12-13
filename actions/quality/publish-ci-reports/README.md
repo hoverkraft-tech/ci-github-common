@@ -38,7 +38,7 @@ Check out the tested source before calling this action; the reusable workflow do
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/publish-ci-reports@52308636747698203fee514dbb4e74a7a716be77 # 7.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/quality/publish-ci-reports@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
   with:
     # JSON needs context used to display producer job outcomes.
     # This input is required.
