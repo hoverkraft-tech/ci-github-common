@@ -107,7 +107,7 @@ runs:
         wait-for-processing: true
     - id: tests
       if: ${{ !cancelled() && steps.collect.outputs.tests == 'true' }}
-      uses: ctrf-io/github-test-reporter@c2e2997afb89a9a515d83121ce7499e272630446 # v1.4.0
+      uses: ctrf-io/github-test-reporter@15e755e3b91ecb55ad8f58428be50691d30d4c41 # v1.5.0
       with:
         report-path: ${{ steps.directory.outputs.path }}/tests/*.json
         summary-report: false
@@ -130,7 +130,7 @@ runs:
     - name: Merge coverage with ReportGenerator
       id: coverage
       if: ${{ !cancelled() && steps.collect.outputs.coverage != '' }}
-      uses: danielpalme/ReportGenerator-GitHub-Action@bda4c92e3cde8c572c3ab830ed5caf08ed157460 # 5.6.2
+      uses: danielpalme/ReportGenerator-GitHub-Action@fd404d06b34ea07a99ad9bf691bfc0b2cb9fcdb4 # 5.6.3
       with:
         reports: ${{ steps.collect.outputs.coverage }}
         targetdir: ${{ steps.directory.outputs.publication-path }}/coverage
