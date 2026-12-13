@@ -3,10 +3,12 @@
 	"version": "1.0.0",
 	"private": true,
 	"description": "Compare and commit built action distributions with validated PR policy",
+	"type": "module",
 	"scripts": {
 		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
-		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && ncc build src/index.js --out dist --target es2022 --no-cache --license licenses.txt",
-		"test:watch": "node --test --watch"
+		"test:watch": "node --test --watch",
+		"prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+		"build": "ncc build src/index.js --out dist --target es2022 --no-cache --license licenses.txt"
 	},
 	"author": "hoverkraft",
 	"license": "MIT",
@@ -18,6 +20,5 @@
 	},
 	"devDependencies": {
 		"@vercel/ncc": "0.45.0"
-	},
-	"type": "module"
+	}
 }

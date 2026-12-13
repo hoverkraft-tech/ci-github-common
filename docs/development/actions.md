@@ -106,6 +106,11 @@ npm run build --prefix actions/quality/publish-ci-reports
 make lint
 ```
 
+Use `npm run test:watch` inside a package while editing. Keep coverage patterns
+in its `test` script relative to the action directory. Include implementation
+files and exclude tests. The Node.js test preset supplies reporters and output
+paths in CI.
+
 Use focused integration tests for actual converter binaries and hosted tests for
 artifact transport and publication. Organize tests by the class or workflow they exercise, use `describe` and `it`,
 and mark Arrange, Act and Assert sections. Keep shared synthetic fixtures in the

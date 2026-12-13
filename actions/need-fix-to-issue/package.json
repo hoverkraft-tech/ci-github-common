@@ -5,7 +5,8 @@
 	"description": "Create and categorize TODO/FIXME issues and close duplicates",
 	"type": "module",
 	"scripts": {
-		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'"
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
+		"test:watch": "node --test --watch"
 	},
 	"author": "hoverkraft",
 	"license": "MIT",
