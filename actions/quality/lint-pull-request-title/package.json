@@ -5,18 +5,19 @@
 	"description": "Validate pull request titles with the common Conventional Commits policy",
 	"type": "module",
 	"scripts": {
-		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'"
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
+		"test:watch": "node --test --watch"
 	},
 	"author": "hoverkraft",
 	"license": "MIT",
+	"engines": {
+		"node": ">=24.0.0"
+	},
 	"dependencies": {
 		"@commitlint/config-conventional": "21.3.0",
 		"@commitlint/format": "21.3.0",
 		"@commitlint/lint": "21.3.0",
 		"@commitlint/load": "21.3.0",
 		"@hoverkraft/commitlint-config": "0.0.3"
-	},
-	"engines": {
-		"node": ">=24.0.0"
 	}
 }

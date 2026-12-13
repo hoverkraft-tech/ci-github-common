@@ -2,14 +2,19 @@
 	"name": "prepare-ci-reports",
 	"version": "1.0.0",
 	"private": true,
+	"description": "Validate native reports and prepare CI artifacts",
 	"type": "module",
+	"scripts": {
+		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js'",
+		"test:watch": "node --test --watch",
+		"prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",
+		"build": "ncc build src/index.js --out dist --target es2022 --no-cache --minify --license licenses.txt",
+		"postbuild": "cp node_modules/ctrf/dist/ctrf-schema-*.json dist/"
+	},
+	"author": "hoverkraft",
 	"license": "MIT",
 	"engines": {
-		"node": ">=24"
-	},
-	"scripts": {
-		"test": "node --test '--test-coverage-include=src/**' '--test-coverage-exclude=src/**/*.test.js' src/*.test.js",
-		"build": "node -e \"require('node:fs').rmSync('dist', {recursive:true,force:true})\" && ncc build src/index.js -o dist --target es2022 --no-cache --minify --license licenses.txt && cp node_modules/ctrf/dist/ctrf-schema-*.json dist/"
+		"node": ">=24.0.0"
 	},
 	"dependencies": {
 		"ctrf": "0.6.0",
