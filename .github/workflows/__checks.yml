@@ -27,11 +27,10 @@ jobs:
           - directory: actions/quality/publish-ci-reports
             build: '{"artifact":"dist"}'
     uses: hoverkraft-tech/ci-github-nodejs/.github/workflows/continuous-integration.yml@3dd979fbf23d337919b7ff1d97148ecb54d94cae # 5.0.0
-    permissions: &nodejs-ci-permissions
+    permissions:
       actions: read
       contents: read
       packages: read
-      pull-requests: read
       security-events: write
     with:
       working-directory: ${{ matrix.directory }}
@@ -50,64 +49,58 @@ jobs:
 
   test-action-distribution-maintenance:
     name: Test distribution maintenance
-    permissions: *nodejs-ci-permissions
+    permissions:
+      contents: read
+      pull-requests: read
     uses: $/.github/workflows/__test-action-distributions.yml
   lint:
     name: linter
     permissions:
       actions: read
       contents: read
-      issues: write
       packages: read
-      pull-requests: write
       security-events: write
       statuses: write
     uses: $/.github/workflows/linter.yml
   test-action-matrix-outputs:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-matrix-outputs.yml
   test-action-lint-pull-request-title:
-    permissions: *nodejs-ci-permissions
+    permissions:
+      contents: read
     uses: $/.github/workflows/__test-action-lint-pull-request-title.yml
   test-action-checkout:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-checkout.yml
   test-action-checkout-issue-comment:
     permissions:
-      actions: read
       contents: read
       pull-requests: read
     uses: $/.github/workflows/__test-action-checkout-issue-comment.yml
   test-action-get-github-actions-bot-user:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-get-github-actions-bot-user.yml
   test-action-get-issue-number:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-get-issue-number.yml
   test-action-repository-owner-is-organization:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-repository-owner-is-organization.yml
   test-action-slugify:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-slugify.yml
   test-action-download-artifact:
-    permissions: *nodejs-ci-permissions
+    permissions:
+      contents: read
     uses: $/.github/workflows/__test-action-download-artifact.yml
   test-action-working-directory:
     permissions:
-      actions: read
       contents: read
     uses: $/.github/workflows/__test-action-working-directory.yml
   test-workflow-check-jobs:
