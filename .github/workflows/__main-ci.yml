@@ -9,9 +9,6 @@ on:
 
   workflow_dispatch:
 
-  schedule:
-    - cron: "25 8 * * 1"
-
 permissions: {}
 
 concurrency:
@@ -33,7 +30,6 @@ jobs:
 
   release:
     needs: ci
-    if: github.event_name != 'schedule'
     uses: hoverkraft-tech/ci-github-publish/.github/workflows/release-actions.yml@9ab156fa0791c10ab8f27f50c28c69bdb664bdcc # 3.1.4
     permissions:
       contents: read
