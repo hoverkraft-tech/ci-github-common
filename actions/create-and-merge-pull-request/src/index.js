@@ -1,40 +1,22 @@
+import { setTimeout as delay } from "node:timers/promises";
+import { mergeCommand } from "./merge-command.js";
+
 export async function run({
 	github,
 	context,
 	core,
 	exec,
 	env = process.env,
-	sleep = (delayMs) => new Promise((resolve) => setTimeout(resolve, delayMs)),
+	sleep = delay,
 }) {
 	const maxAttempts = 10;
 	const requiredWorkflowsError = "Required workflow";
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const mergeMethod = (env.MERGE_METHOD ?? "rebase").trim();
-	const mergeCommitTitle = (env.PULL_REQUEST_TITLE ?? "").trim();
-	const mergeCommitMessage = env.PULL_REQUEST_COMMIT_MESSAGE ?? "";
-	const expectedHeadSha = (env.PULL_REQUEST_HEAD_SHA ?? "").trim();
-	const bypassBranchProtection = env.BYPASS_BRANCH_PROTECTION ?? "true";
-	const mergeMethodFlags = {
-		merge: "--merge",
-		rebase: "--rebase",
-		squash: "--squash",
-	};
+	const { args, expectedHeadSha, mergeMethod, pullNumber } = mergeCommand(
+		env,
+		repository,
+	);
 	const getRetryDelayMs = (attempt) => Math.min(1000 * 2 ** attempt, 10000);
-
-	if (!(mergeMethod in mergeMethodFlags)) {
-		throw new Error(
-			`Invalid merge method: ${mergeMethod}. Expected one of: ${Object.keys(mergeMethodFlags).join(", ")}`,
-		);
-	}
-
-	if (!/^[a-f0-9]{40}$/.test(expectedHeadSha)) {
-		throw new Error(
-			"A valid pull request head SHA from the creation step is required.",
-		);
-	}
-	if (!["true", "false"].includes(bypassBranchProtection)) {
-		throw new Error("bypass-branch-protection must be true or false.");
-	}
 
 	const waitFor = async ({
 		run,
@@ -66,15 +48,7 @@ export async function run({
 		throw new Error(getTimeoutMessage());
 	};
 
-	const parsePullRequestNumber = (pullNumberRaw) => {
-		if (!/^[0-9]+$/.test(pullNumberRaw)) {
-			throw new Error(`Invalid pull request number: ${pullNumberRaw}`);
-		}
-
-		return Number.parseInt(pullNumberRaw, 10);
-	};
-
-	const getPullRequest = async (pullNumber) => {
+	const getPullRequest = async () => {
 		const { data: pullRequest } = await github.rest.pulls.get({
 			owner: context.repo.owner,
 			repo: context.repo.repo,
@@ -84,10 +58,10 @@ export async function run({
 		return pullRequest;
 	};
 
-	const waitForMergeablePullRequest = (pullNumber) =>
+	const waitForMergeablePullRequest = () =>
 		waitFor({
 			run: async () => {
-				const pullRequest = await getPullRequest(pullNumber);
+				const pullRequest = await getPullRequest();
 				if (pullRequest.head?.sha !== expectedHeadSha) {
 					throw new Error(
 						`Pull request #${pullNumber} head changed after creation; refusing to merge.`,
@@ -111,47 +85,16 @@ export async function run({
 				`Pull request #${pullNumber} is not mergeable after ${maxAttempts} attempts`,
 		});
 
-	const getMergeArguments = (pullNumber) => {
-		const args = [
-			"pr",
-			"merge",
-			"-R",
-			repository,
-			mergeMethodFlags[mergeMethod],
-			"--match-head-commit",
-			expectedHeadSha,
-			String(pullNumber),
-		];
-
-		if (bypassBranchProtection === "true") {
-			args.push("--admin");
-		}
-
-		if (mergeMethod !== "rebase" && mergeCommitTitle) {
-			args.push("--subject", mergeCommitTitle);
-		}
-
-		if (mergeMethod !== "rebase" && mergeCommitMessage.trim()) {
-			args.push("--body", mergeCommitMessage);
-		}
-
-		return args;
-	};
-
-	const mergePullRequest = async (pullNumber) => {
+	const mergePullRequest = async () => {
 		core.debug(
 			`Merging pull request #${pullNumber} for repository ${repository} with method ${mergeMethod}...`,
 		);
 
-		const { exitCode, stdout, stderr } = await exec.getExecOutput(
-			"gh",
-			getMergeArguments(pullNumber),
-			{
-				env: env,
-				ignoreReturnCode: true,
-				silent: true,
-			},
-		);
+		const { exitCode, stdout, stderr } = await exec.getExecOutput("gh", args, {
+			env,
+			ignoreReturnCode: true,
+			silent: true,
+		});
 
 		return {
 			mergeExitCode: exitCode,
@@ -159,9 +102,9 @@ export async function run({
 		};
 	};
 
-	const verifyMergedPullRequest = async (pullNumber, mergeOutputs) => {
+	const verifyMergedPullRequest = async (mergeOutputs) => {
 		const pullRequest = await waitFor({
-			run: () => getPullRequest(pullNumber),
+			run: getPullRequest,
 			isComplete: (currentPullRequest) =>
 				Boolean(
 					currentPullRequest.merged &&
@@ -180,12 +123,10 @@ export async function run({
 		core.setOutput("merged-sha", pullRequest.merge_commit_sha);
 	};
 
-	const pullNumber = parsePullRequestNumber(env.PULL_REQUEST_NUMBER ?? "");
-
-	await waitForMergeablePullRequest(pullNumber);
+	await waitForMergeablePullRequest();
 
 	const { mergeOutputs } = await waitFor({
-		run: () => mergePullRequest(pullNumber),
+		run: mergePullRequest,
 		isComplete: ({ mergeExitCode }) => mergeExitCode === 0,
 		shouldRetry: ({ mergeOutputs }) =>
 			mergeOutputs.includes(requiredWorkflowsError),
@@ -201,5 +142,5 @@ export async function run({
 			`Failed to merge pull request after ${maxAttempts} attempts`,
 	});
 
-	await verifyMergedPullRequest(pullNumber, mergeOutputs);
+	await verifyMergedPullRequest(mergeOutputs);
 }

@@ -9,18 +9,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Checkout repository
+      - name: Arrange - Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Exercise public writer action outside workflow_run
+      - name: Act - Invoke the writer outside workflow_run
         if: github.event_name != 'workflow_run'
         id: prepare-commit
         uses: $/actions/action-distributions
         with:
           operation: prepare-commit
-      - name: Check public no-op outputs
+      - name: Assert - Check public no-op outputs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ARTIFACT_IDS: ${{ steps.prepare-commit.outputs.artifact-ids }}

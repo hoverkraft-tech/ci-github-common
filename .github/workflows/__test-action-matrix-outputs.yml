@@ -16,18 +16,20 @@ jobs:
           - windows-latest
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Arrange - Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - id: set-matrix-output
+      - name: Act - Store the matrix output
+        id: set-matrix-output
         uses: $/actions/set-matrix-output
         with:
           value: |
             { "test": "test content 1" }
           artifact-name: "test-matrix-outputs-${{ matrix.os }}"
 
-      - name: Check set matrix outputs
+      - name: Assert - Check set matrix outputs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           GITHUB_RUN_ID_VALUE: ${{ github.run_id }}
@@ -64,11 +66,13 @@ jobs:
             value: '{ "test": "test content 3" }'
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Arrange - Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: $/actions/set-matrix-output
+      - name: Act - Store the matrix output
+        uses: $/actions/set-matrix-output
         with:
           value: ${{ matrix.output.value }}
           artifact-name: "test-matrix-outputs-${{ matrix.os }}"
@@ -83,16 +87,18 @@ jobs:
           - windows-latest
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Arrange - Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - id: get-matrix-outputs
+      - name: Act - Collect the matrix outputs
+        id: get-matrix-outputs
         uses: $/actions/get-matrix-outputs
         with:
           artifact-name: test-matrix-outputs-${{ matrix.os }}
 
-      - name: Check matrix outputs
+      - name: Assert - Check matrix outputs
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           OUTPUT_RESULT: ${{ steps.get-matrix-outputs.outputs.result }}
@@ -124,7 +130,7 @@ jobs:
               return;
             }
 
-      - name: Check artifacts have been deleted
+      - name: Assert - Check artifacts have been deleted
         uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           ARTIFACTS_PATH: /tmp/${{ github.run_id }}-${{ github.run_number }}-test-matrix-outputs-${{ matrix.os }}
