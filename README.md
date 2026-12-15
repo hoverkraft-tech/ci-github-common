@@ -22,11 +22,13 @@
 
 <!-- badges:end -->
 
+<!-- overview:start -->
+
 ## Overview
 
-This repository provides opinionated GitHub Actions and reusable workflows for
-continuous integration across languages and frameworks. It standardizes code
-quality checks, test and coverage reporting, and pull request automation.
+Opinionated GitHub actions and workflows for common continuous integration needs
+
+<!-- overview:end -->
 
 ## Prerequisites
 
