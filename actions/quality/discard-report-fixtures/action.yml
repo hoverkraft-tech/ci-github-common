@@ -1,3 +1,4 @@
+# ci-dokumentor: internal
 # Integration-test helper only. Production producers retain all native evidence.
 name: Discard verified negative report fixtures
 description: Remove only explicitly selected failing fixtures from this run attempt using the runtime artifact client.
