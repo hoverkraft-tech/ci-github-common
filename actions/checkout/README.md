@@ -48,7 +48,7 @@ permissions:
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/checkout@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
+- uses: hoverkraft-tech/ci-github-common/actions/checkout@8a59f38999bcf4993b2edcaa43522d5d3d39078f # 7.0.2
   with:
     # Number of commits to fetch. 0 indicates all history for all branches and tags.
     # See https://github.com/actions/checkout#usage

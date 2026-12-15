@@ -127,7 +127,7 @@ same basename in different projects remain separate when merged.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@d851f5469b2817379e43e1f56e4a771ef9f1114e # 7.0.1
+- uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@8a59f38999bcf4993b2edcaa43522d5d3d39078f # 7.0.2
   with:
     # Fresh report directory populated by the producer command.
     # This input is required.
