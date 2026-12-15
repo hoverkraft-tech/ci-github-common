@@ -35,6 +35,23 @@ Pin external actions and workflows to a reviewed commit SHA.
 
 Grant each job the permissions listed in the workflow or action you call.
 
+<!-- workflows:start -->
+
+## Reusable workflows
+
+| Workflow                                                            | Description                                                                                                 |
+| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| [Action distributions](.github/workflows/action-distributions.md)   | Compare or commit distributions produced by normal Node.js CI.                                              |
+| [Check jobs](.github/workflows/check-jobs.md)                       | Group checks in a reusable workflow exposing job-results: ${{ toJSON(jobs) }}.                              |
+| [Greetings](.github/workflows/greetings.md)                         | Workflow to greet new contributors.                                                                         |
+| [Linter](.github/workflows/linter.md)                               | Reusable workflow that performs linting on the codebase.                                                    |
+| [Need fix to Issue](.github/workflows/need-fix-to-issue.md)         | Reusable workflow to convert comments requiring fixes (todo, FIXME) to issues.                              |
+| [Publish CI reports](.github/workflows/publish-ci-reports.md)       | Use your language's test and lint actions, then call `publish-ci-reports.yml` once after all producer jobs. |
+| [Semantic Pull Request](.github/workflows/semantic-pull-request.md) | Validate pull request titles with the repository's commitlint policy.                                       |
+| [Mark stale issues and pull requests](.github/workflows/stale.md)   | Reusable workflow to manage stale issues and pull requests.                                                 |
+
+<!-- workflows:end -->
+
 <!-- actions:start -->
 
 ## Actions
@@ -64,23 +81,6 @@ Grant each job the permissions listed in the workflow or action you call.
 | [Publish CI reports](actions/quality/publish-ci-reports/README.md)           | Prepare consolidated report files and coverage uploads, and publish lint/test annotations.    |
 
 <!-- actions:end -->
-
-<!-- workflows:start -->
-
-## Reusable workflows
-
-| Workflow                                                            | Description                                                                                                 |
-| ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| [Action distributions](.github/workflows/action-distributions.md)   | Compare or commit distributions produced by normal Node.js CI.                                              |
-| [Check jobs](.github/workflows/check-jobs.md)                       | Group checks in a reusable workflow exposing job-results: ${{ toJSON(jobs) }}.                              |
-| [Greetings](.github/workflows/greetings.md)                         | Workflow to greet new contributors.                                                                         |
-| [Linter](.github/workflows/linter.md)                               | Reusable workflow that performs linting on the codebase.                                                    |
-| [Need fix to Issue](.github/workflows/need-fix-to-issue.md)         | Reusable workflow to convert comments requiring fixes (todo, FIXME) to issues.                              |
-| [Publish CI reports](.github/workflows/publish-ci-reports.md)       | Use your language's test and lint actions, then call `publish-ci-reports.yml` once after all producer jobs. |
-| [Semantic Pull Request](.github/workflows/semantic-pull-request.md) | Validate pull request titles with the repository's commitlint policy.                                       |
-| [Mark stale issues and pull requests](.github/workflows/stale.md)   | Reusable workflow to manage stale issues and pull requests.                                                 |
-
-<!-- workflows:end -->
 
 See the [documentation index](docs/README.md) for additional guides or the
 [development guide](docs/development/actions.md) for local checks.
