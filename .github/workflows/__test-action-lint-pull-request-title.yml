@@ -10,10 +10,13 @@ jobs:
     permissions:
       contents: read
     steps:
-      - name: Checkout repository configuration
+      - name: Arrange - Check out the repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
-      - name: Validate pull request title
+      - name: Act - Validate the pull request title
         uses: $/actions/quality/lint-pull-request-title
+      - name: Assert - Linting preserves the configuration and locked dependencies
+        shell: bash
+        run: git diff --exit-code HEAD -- .commitlintrc.json actions/quality/lint-pull-request-title/package-lock.json
