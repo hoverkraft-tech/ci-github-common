@@ -24,10 +24,9 @@
 
 ## Overview
 
-Use the [linter](.github/workflows/linter.md) and
-[publish CI reports](.github/workflows/publish-ci-reports.md) to review lint,
-tests and coverage together. Add [check jobs](.github/workflows/check-jobs.md)
-as the final required check for the pipeline.
+This repository provides opinionated GitHub Actions and reusable workflows for
+continuous integration across languages and frameworks. It standardizes code
+quality checks, test and coverage reporting, and pull request automation.
 
 ## Prerequisites
 
