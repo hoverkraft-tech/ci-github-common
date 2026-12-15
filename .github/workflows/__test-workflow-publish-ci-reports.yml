@@ -1,5 +1,4 @@
-# JavaScript source tests run in __test-action-publish-ci-reports.yml.
-# This integration test checks the actual outer workflow's published artifact.
+# Check the artifact published by the outer workflow for the packages in __checks.yml.
 name: Internal - Tests for CI reports workflow
 on:
   workflow_call:
@@ -19,12 +18,14 @@ jobs:
     permissions:
       actions: read
     steps:
-      - uses: $/actions/download-artifact
+      - name: Arrange - Download the published report
+        uses: $/actions/download-artifact
         with:
           artifact-ids: ${{ inputs.artifact-id }}
           path: ${{ runner.temp }}/ci-report-verification
           merge-multiple: "true"
-      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+      - name: Assert - Verify the summary and merged coverage
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
         env:
           MARKDOWN: ${{ inputs.markdown }}
         with:
@@ -42,9 +43,19 @@ jobs:
               const coverage = JSON.parse(fs.readFileSync(directory + '/coverage/Summary.json', 'utf8')).summary;
               assert.ok(coverage.coverablelines > 0, 'Merged coverage must retain the producers source lines');
               assert.ok(coverage.coveredlines > 0);
-              // These independently measured files share the same basename.
+              // Check one source per package, including files with the same basename.
               const cobertura = fs.readFileSync(directory + '/coverage/Cobertura.xml', 'utf8');
-              for (const file of ['actions/download-artifact/src/index.js', 'actions/create-and-merge-pull-request/src/index.js', 'actions/quality/lint-pull-request-title/src/index.js', 'actions/quality/prepare-ci-reports/src/PrepareReports.js', 'actions/quality/publish-ci-reports/src/CollectReports.js', 'actions/quality/discard-report-fixtures/src/index.js']) {
+              const sources = [
+                'actions/create-and-merge-pull-request/src/index.js',
+                'actions/need-fix-to-issue/src/IssueManager.js',
+                'actions/quality/lint-pull-request-title/src/index.js',
+                'actions/action-distributions/src/ActionDistributions.js',
+                'actions/download-artifact/src/index.js',
+                'actions/quality/discard-report-fixtures/src/DiscardFixtures.js',
+                'actions/quality/prepare-ci-reports/src/PrepareReports.js',
+                'actions/quality/publish-ci-reports/src/CollectReports.js',
+              ];
+              for (const file of sources) {
                 assert.ok(cobertura.includes(`filename="./${file}"`), `Merged coverage lost ${file}`);
               }
               assert.equal((body.match(/<details>/g) || []).length, (body.match(/<\/details>/g) || []).length);
