@@ -15,6 +15,17 @@
 # Super-Linter saves its native report for the publisher. Only publish-ci-reports
 # displays the consolidated summary; lint annotations remain available.
 # CodeQL findings stay in code scanning; Ratchet diagnostics stay in workflow logs.
+#
+# ### Commit messages
+#
+# Super-Linter uses the repository's commitlint configuration and falls back
+# to the bundled `@hoverkraft/commitlint-config`. Use the same root configuration
+# for the [Semantic Pull Request workflow](semantic-pull-request.md) and local
+# `commit-msg` hooks. Install `@commitlint/cli` and the configured presets locally
+# for the hook. Make any additional presets available to the linting image.
+#
+# To inspect commitlint warnings, set `LOG_LEVEL=INFO` in `linter-env`. Leave
+# `ENABLE_COMMITLINT_STRICT_MODE` disabled to keep warnings nonblocking.
 
 name: "Linter"
 on:

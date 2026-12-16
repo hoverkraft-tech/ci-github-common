@@ -1,12 +1,38 @@
 name: Lint pull request title
 description: |
   Validate the event's pull request title using the checked-out repository's commitlint config.
-  Fall back to the bundled `@hoverkraft/commitlint-config` when no rules are configured.
-  The same repository rules apply to people and bots; warnings produce annotations.
-  Requires a pull request event and a repository checkout.
-  Dependencies are installed from the action's lockfile with lifecycle scripts disabled.
 
-  See the [common commit process](../../../docs/usage/commits.md).
+  Use the [Semantic Pull Request workflow](../../../.github/workflows/semantic-pull-request.md)
+  for a standard checkout. To run this action directly, check out the repository
+  first in a job triggered by a pull request event.
+
+  ### Configure title validation
+
+  If the repository defines no rules, the action uses the bundled
+  [Hoverkraft preset](https://github.com/hoverkraft-tech/commitlint-config).
+  An unknown type or missing subject fails the check. Subject casing and length
+  violations produce warning annotations for contributors and bots alike.
+
+  To share a policy with commit hooks and CI, use one root
+  [commitlint configuration](https://commitlint.js.org/reference/configuration.html).
+  For example, put this in `.commitlintrc.json` or use the equivalent
+  `commitlint.config.cjs` or `commitlint` field in `package.json`.
+
+  ```json
+  {
+    "extends": ["@hoverkraft/commitlint-config"]
+  }
+  ```
+
+  The action installs its locked dependencies with lifecycle scripts disabled.
+  It includes `@hoverkraft/commitlint-config` and `@commitlint/config-conventional`.
+  Locally installed presets take precedence. Install any additional presets and
+  plugins before this step.
+  Relative paths resolve from the configuration file.
+
+  Repository rules, parser options, plugins and ignore settings apply to all
+  titles. Git-generated titles are checked unless explicitly ignored. Invalid
+  configuration and missing presets fail the check.
 author: hoverkraft
 branding:
   icon: check-circle
