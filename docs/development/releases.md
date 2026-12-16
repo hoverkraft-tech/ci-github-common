@@ -28,8 +28,8 @@ Failed or skipped CI prevents publication. Concurrent release runs are serialize
 The GitHub App token lets the new tag trigger
 [main CI](../../.github/workflows/__main-ci.yml), which regenerates action and
 workflow documentation and sends its artifact to the public documentation site.
-The `documentation-files: docs/**/*.md` input includes the guides and ADRs linked
-from generated readmes, preserving their relative paths in the published artifact.
+Only user guides under `docs/usage/` accompany the catalog and component guides.
+Development instructions and decision records stay in the repository.
 
 Documentation pull requests use squash merging so GitHub signs the resulting
 commit to satisfy the default branch's signature requirement. The pull request

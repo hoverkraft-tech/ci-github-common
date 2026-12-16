@@ -36,7 +36,7 @@ Repository overrides take precedence, including stricter severity settings.
 Invalid configuration and missing presets fail validation.
 
 The Super-Linter image supplies `@commitlint/config-conventional` as
-its fallback. See this repository's [configuration](../../.commitlintrc.json) for
+its fallback. See this repository's [configuration](https://github.com/hoverkraft-tech/ci-github-common/blob/main/.commitlintrc.json) for
 matching warning severities. Additional presets must be available to the image.
 
 ## Local and CI validation
