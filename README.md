@@ -83,8 +83,6 @@ Grant each job the permissions listed in the workflow or action you call.
 
 <!-- actions:end -->
 
-See the [commit guide](docs/usage/commits.md) for pull request titles and commit validation.
-
 <!-- contributing:start -->
 
 ## Contributing

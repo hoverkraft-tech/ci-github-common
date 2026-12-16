@@ -31,14 +31,41 @@
 
 Validate pull request titles with the repository's commitlint policy.
 
-The lint-pull-request-title action runs on Node.js and reads the repository's root commitlint config.
-It falls back to the bundled `@hoverkraft/commitlint-config` when no rules are configured.
-Contributor and bot titles use the same repository rules; warnings produce annotations.
-The action owns its dependencies and installs them from its lockfile with lifecycle scripts disabled.
-Git-generated messages are not exempt by default; repository ignore settings take precedence.
-This workflow requires contents: read and checks out the event's revision without persisted credentials.
-For pull_request_target callers, checkout uses the trusted base revision, never the PR head.
-See [the common commit process](../../docs/usage/commits.md) for local validation and bot configuration.
+Grant `contents: read`. No secrets are required. The workflow checks out the
+pull request merge revision without persisting credentials. For callers using
+`pull_request_target`, it reads the trusted base revision, so configuration
+changes in the pull request take effect after merge.
+
+### Choose a title
+
+The [title action](../../actions/quality/lint-pull-request-title/README.md)
+applies the same rules to contributors and bots. The default preset accepts
+Conventional Commits such as `fix(release): preserve the prepared tag` and
+`feat(api)!: require a release tag`.
+
+Use the validated title as the squash commit message. Editing the message
+during merge bypasses this check. Run the [linter workflow](linter.md) at the
+same release to validate commit messages too.
+
+### Dependency updates
+
+Dependabot builds titles from its own settings. Add this block to each
+`updates` entry in `.github/dependabot.yml` to get titles such as
+`build(deps): bump a dependency`.
+
+```yaml
+commit-message:
+  prefix: build
+  include: scope
+```
+
+This affects future updates. Commitlint rules still determine whether casing
+and line length violations warn or fail. For Renovate, enable semantic commits
+and set `semanticCommitType` to `build`.
+
+If scopes must match Nx projects, omit `include: scope` to avoid `deps` and
+`deps-dev`. Extend `@commitlint/config-nx-scopes` after the shared preset and
+run the title action directly after installing workspace dependencies.
 
 ### Permissions
 

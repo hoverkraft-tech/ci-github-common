@@ -26,10 +26,8 @@ supports manual dispatch. It runs only on the default branch and:
 
 Failed or skipped CI prevents publication. Concurrent release runs are serialized.
 The GitHub App token lets the new tag trigger
-[main CI](../../.github/workflows/__main-ci.yml), which regenerates action and
-workflow documentation and sends its artifact to the public documentation site.
-Only user guides under `docs/usage/` accompany the catalog and component guides.
-Development instructions and decision records stay in the repository.
+[main CI](../../.github/workflows/__main-ci.yml), which regenerates the catalog
+and sends it with the action and workflow guides to the public documentation site.
 
 Documentation pull requests use squash merging so GitHub signs the resulting
 commit to satisfy the default branch's signature requirement. The pull request
