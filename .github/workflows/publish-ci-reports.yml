@@ -81,9 +81,10 @@
 # cancellations, invalid group outputs and unexpected skips fail the gate even if
 # reporting succeeds. Publication remains independent of the completion decision.
 #
-# Common's [checks](__checks.yml) and [outer CI workflow](__shared-ci.yml) also show
-# this pattern. Common also tests publication as part of its own reusable workflow
-# validation.
+# Common's [checks](https://github.com/hoverkraft-tech/ci-github-common/blob/main/.github/workflows/__checks.yml) and
+# [outer CI workflow](https://github.com/hoverkraft-tech/ci-github-common/blob/main/.github/workflows/__shared-ci.yml)
+# also show this pattern. Common tests publication as part of its own reusable
+# workflow validation.
 #
 # ## Destinations
 #
