@@ -1,22 +1,27 @@
 import { createRequire as __WEBPACK_EXTERNAL_createRequire } from "module";
+const __WEBPACK_EXTERNAL_createRequire_require = __WEBPACK_EXTERNAL_createRequire(import.meta.url);
+import { default as __WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__ } from "node:assert/strict";
+import { createHash as __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_createHash__ } from "node:crypto";
+import { default as __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__ } from "node:fs";
+import { default as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__, posix as __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__ } from "node:path";
 /******/ var __webpack_modules__ = ({
 
-/***/ 181:
-/***/ ((module) => {
+/***/ 181
+(module) {
 
-module.exports = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("buffer");
+module.exports = __WEBPACK_EXTERNAL_createRequire_require("buffer");
 
-/***/ }),
+/***/ },
 
-/***/ 932:
-/***/ ((module) => {
+/***/ 932
+(module) {
 
-module.exports = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("process");
+module.exports = __WEBPACK_EXTERNAL_createRequire_require("process");
 
-/***/ }),
+/***/ },
 
-/***/ 7349:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 7349
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -110,10 +115,10 @@ function composeCollection(CN, ctx, token, props, onError) {
 exports.composeCollection = composeCollection;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3683:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3683
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -162,10 +167,10 @@ function composeDoc(options, directives, { offset, start, value, end }, onError)
 exports.composeDoc = composeDoc;
 
 
-/***/ }),
+/***/ },
 
-/***/ 5937:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 5937
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -281,10 +286,10 @@ exports.composeEmptyNode = composeEmptyNode;
 exports.composeNode = composeNode;
 
 
-/***/ }),
+/***/ },
 
-/***/ 5413:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 5413
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -376,10 +381,10 @@ function findScalarTagByTest({ atKey, directives, schema }, value, token, onErro
 exports.composeScalar = composeScalar;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9984:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 9984
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -607,10 +612,10 @@ class Composer {
 exports.Composer = Composer;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7103:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 7103
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -731,10 +736,10 @@ function resolveBlockMap({ composeNode, composeEmptyNode }, ctx, bm, onError, ta
 exports.resolveBlockMap = resolveBlockMap;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8913:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 8913
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -938,10 +943,10 @@ function splitLines(source) {
 exports.resolveBlockScalar = resolveBlockScalar;
 
 
-/***/ }),
+/***/ },
 
-/***/ 334:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 334
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -996,10 +1001,10 @@ function resolveBlockSeq({ composeNode, composeEmptyNode }, ctx, bs, onError, ta
 exports.resolveBlockSeq = resolveBlockSeq;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7788:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 7788
+(__unused_webpack_module, exports) {
 
 
 
@@ -1042,10 +1047,10 @@ function resolveEnd(end, offset, reqSpace, onError) {
 exports.resolveEnd = resolveEnd;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3142:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3142
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -1258,10 +1263,10 @@ function resolveFlowCollection({ composeNode, composeEmptyNode }, ctx, fc, onErr
 exports.resolveFlowCollection = resolveFlowCollection;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6842:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 6842
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -1493,10 +1498,10 @@ function parseCharCode(source, offset, length, onError) {
 exports.resolveFlowScalar = resolveFlowScalar;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4631:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 4631
+(__unused_webpack_module, exports) {
 
 
 
@@ -1648,10 +1653,10 @@ function resolveProps(tokens, { flow, indicator, next, offset, onError, parentIn
 exports.resolveProps = resolveProps;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9499:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 9499
+(__unused_webpack_module, exports) {
 
 
 
@@ -1691,10 +1696,10 @@ function containsNewline(key) {
 exports.containsNewline = containsNewline;
 
 
-/***/ }),
+/***/ },
 
-/***/ 2599:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 2599
+(__unused_webpack_module, exports) {
 
 
 
@@ -1726,10 +1731,10 @@ function emptyScalarPosition(offset, before, pos) {
 exports.emptyScalarPosition = emptyScalarPosition;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4051:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 4051
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -1750,10 +1755,10 @@ function flowIndentCheck(indent, fc, onError) {
 exports.flowIndentCheck = flowIndentCheck;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1187:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 1187
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -1772,10 +1777,10 @@ function mapIncludes(ctx, items, search) {
 exports.mapIncludes = mapIncludes;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3021:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3021
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2116,10 +2121,10 @@ function assertCollection(contents) {
 exports.Document = Document;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1596:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 1596
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2199,10 +2204,10 @@ exports.createNodeAnchors = createNodeAnchors;
 exports.findNewAnchor = findNewAnchor;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3661:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 3661
+(__unused_webpack_module, exports) {
 
 
 
@@ -2263,10 +2268,10 @@ function applyReviver(reviver, obj, key, val) {
 exports.applyReviver = applyReviver;
 
 
-/***/ }),
+/***/ },
 
-/***/ 2404:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 2404
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2360,10 +2365,10 @@ function createNode(value, tagName, ctx) {
 exports.createNode = createNode;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1342:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 1342
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2545,10 +2550,10 @@ Directives.defaultTags = { '!!': 'tag:yaml.org,2002:' };
 exports.Directives = Directives;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1464:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 1464
+(__unused_webpack_module, exports) {
 
 
 
@@ -2614,10 +2619,10 @@ exports.YAMLWarning = YAMLWarning;
 exports.prettifyError = prettifyError;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8815:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 8815
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 var __webpack_unused_export__;
 
@@ -2672,10 +2677,10 @@ __webpack_unused_export__ = visit.visit;
 __webpack_unused_export__ = visit.visitAsync;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7249:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 7249
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2698,10 +2703,10 @@ exports.debug = debug;
 exports.warn = warn;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4065:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 4065
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2825,10 +2830,10 @@ function getAliasCount(doc, node, anchors) {
 exports.Alias = Alias;
 
 
-/***/ }),
+/***/ },
 
-/***/ 101:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 101
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -2983,10 +2988,10 @@ exports.collectionFromPath = collectionFromPath;
 exports.isEmptyPath = isEmptyPath;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6673:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 6673
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3030,10 +3035,10 @@ class NodeBase {
 exports.NodeBase = NodeBase;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7165:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 7165
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3076,10 +3081,10 @@ exports.Pair = Pair;
 exports.createPair = createPair;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3301:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3301
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3110,10 +3115,10 @@ exports.Scalar = Scalar;
 exports.isScalarValue = isScalarValue;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4454:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 4454
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3264,10 +3269,10 @@ exports.YAMLMap = YAMLMap;
 exports.findPair = findPair;
 
 
-/***/ }),
+/***/ },
 
-/***/ 2223:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 2223
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3386,10 +3391,10 @@ function asItemIndex(key) {
 exports.YAMLSeq = YAMLSeq;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7104:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 7104
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3458,10 +3463,10 @@ function stringifyKey(key, jsKey, ctx) {
 exports.addPairToJSMap = addPairToJSMap;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1127:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 1127
+(__unused_webpack_module, exports) {
 
 
 
@@ -3518,10 +3523,10 @@ exports.isScalar = isScalar;
 exports.isSeq = isSeq;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4043:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 4043
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3564,10 +3569,10 @@ function toJS(value, arg, ctx) {
 exports.toJS = toJS;
 
 
-/***/ }),
+/***/ },
 
-/***/ 110:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 110
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -3789,10 +3794,10 @@ exports.resolveAsScalar = resolveAsScalar;
 exports.setScalarValue = setScalarValue;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1733:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 1733
+(__unused_webpack_module, exports) {
 
 
 
@@ -3859,10 +3864,10 @@ function stringifyItem({ start, key, sep, value }) {
 exports.stringify = stringify;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7715:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 7715
+(__unused_webpack_module, exports) {
 
 
 
@@ -3965,10 +3970,10 @@ function _visit(path, item, visitor) {
 exports.visit = visit;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3461:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3461
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -4084,10 +4089,10 @@ exports.prettyToken = prettyToken;
 exports.tokenType = tokenType;
 
 
-/***/ }),
+/***/ },
 
-/***/ 361:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 361
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -4814,10 +4819,10 @@ class Lexer {
 exports.Lexer = Lexer;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6628:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 6628
+(__unused_webpack_module, exports) {
 
 
 
@@ -4862,10 +4867,10 @@ class LineCounter {
 exports.LineCounter = LineCounter;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3456:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3456
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -5849,10 +5854,10 @@ class Parser {
 exports.Parser = Parser;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4047:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 4047
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -5963,10 +5968,10 @@ exports.parseDocument = parseDocument;
 exports.stringify = stringify;
 
 
-/***/ }),
+/***/ },
 
-/***/ 5840:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 5840
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6009,10 +6014,10 @@ class Schema {
 exports.Schema = Schema;
 
 
-/***/ }),
+/***/ },
 
-/***/ 7451:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 7451
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6035,10 +6040,10 @@ const map = {
 exports.map = map;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3632:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3632
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6059,10 +6064,10 @@ const nullTag = {
 exports.nullTag = nullTag;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1706:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 1706
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6085,10 +6090,10 @@ const seq = {
 exports.seq = seq;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6464:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 6464
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6108,10 +6113,10 @@ const string = {
 exports.string = string;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3959:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3959
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6136,10 +6141,10 @@ const boolTag = {
 exports.boolTag = boolTag;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8405:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 8405
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6190,10 +6195,10 @@ exports.floatExp = floatExp;
 exports.floatNaN = floatNaN;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9874:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 9874
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6239,10 +6244,10 @@ exports.intHex = intHex;
 exports.intOct = intOct;
 
 
-/***/ }),
+/***/ },
 
-/***/ 896:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 896
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6271,10 +6276,10 @@ const schema = [
 exports.schema = schema;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3559:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3559
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6342,10 +6347,10 @@ const schema = [map.map, seq.seq].concat(jsonScalars, jsonError);
 exports.schema = schema;
 
 
-/***/ }),
+/***/ },
 
-/***/ 18:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 18
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6448,10 +6453,10 @@ exports.coreKnownTags = coreKnownTags;
 exports.getTags = getTags;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6083:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 6083
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6525,10 +6530,10 @@ const binary = {
 exports.binary = binary;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8398:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 8398
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6561,10 +6566,10 @@ exports.falseTag = falseTag;
 exports.trueTag = trueTag;
 
 
-/***/ }),
+/***/ },
 
-/***/ 5782:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 5782
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6618,10 +6623,10 @@ exports.floatExp = floatExp;
 exports.floatNaN = floatNaN;
 
 
-/***/ }),
+/***/ },
 
-/***/ 873:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 873
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6701,10 +6706,10 @@ exports.intHex = intHex;
 exports.intOct = intOct;
 
 
-/***/ }),
+/***/ },
 
-/***/ 452:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 452
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6779,10 +6784,10 @@ exports.isMergeKey = isMergeKey;
 exports.merge = merge;
 
 
-/***/ }),
+/***/ },
 
-/***/ 303:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 303
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6863,10 +6868,10 @@ exports.YAMLOMap = YAMLOMap;
 exports.omap = omap;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8385:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 8385
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -6952,10 +6957,10 @@ exports.pairs = pairs;
 exports.resolvePairs = resolvePairs;
 
 
-/***/ }),
+/***/ },
 
-/***/ 5913:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 5913
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7000,10 +7005,10 @@ const schema = [
 exports.schema = schema;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1528:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 1528
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7103,10 +7108,10 @@ exports.YAMLSet = YAMLSet;
 exports.set = set;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6752:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 6752
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7215,10 +7220,10 @@ exports.intTime = intTime;
 exports.timestamp = timestamp;
 
 
-/***/ }),
+/***/ },
 
-/***/ 4475:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 4475
+(__unused_webpack_module, exports) {
 
 
 
@@ -7373,10 +7378,10 @@ exports.FOLD_QUOTED = FOLD_QUOTED;
 exports.foldFlowLines = foldFlowLines;
 
 
-/***/ }),
+/***/ },
 
-/***/ 2148:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 2148
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7512,10 +7517,10 @@ exports.createStringifyContext = createStringifyContext;
 exports.stringify = stringify;
 
 
-/***/ }),
+/***/ },
 
-/***/ 1212:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 1212
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7674,10 +7679,10 @@ function addCommentBefore({ indent, options: { commentString } }, lines, comment
 exports.stringifyCollection = stringifyCollection;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9799:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 9799
+(__unused_webpack_module, exports) {
 
 
 
@@ -7705,10 +7710,10 @@ exports.lineComment = lineComment;
 exports.stringifyComment = stringifyComment;
 
 
-/***/ }),
+/***/ },
 
-/***/ 6829:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 6829
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7799,10 +7804,10 @@ function stringifyDocument(doc, options) {
 exports.stringifyDocument = stringifyDocument;
 
 
-/***/ }),
+/***/ },
 
-/***/ 8689:
-/***/ ((__unused_webpack_module, exports) => {
+/***/ 8689
+(__unused_webpack_module, exports) {
 
 
 
@@ -7833,10 +7838,10 @@ function stringifyNumber({ format, minFractionDigits, tag, value }) {
 exports.stringifyNumber = stringifyNumber;
 
 
-/***/ }),
+/***/ },
 
-/***/ 9748:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 9748
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -7992,10 +7997,10 @@ function stringifyPair({ key, value }, ctx, onComment, onChompKeep) {
 exports.stringifyPair = stringifyPair;
 
 
-/***/ }),
+/***/ },
 
-/***/ 3069:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 3069
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -8337,10 +8342,10 @@ function stringifyString(item, ctx, onComment, onChompKeep) {
 exports.stringifyString = stringifyString;
 
 
-/***/ }),
+/***/ },
 
-/***/ 204:
-/***/ ((__unused_webpack_module, exports, __nccwpck_require__) => {
+/***/ 204
+(__unused_webpack_module, exports, __nccwpck_require__) {
 
 
 
@@ -8580,7 +8585,7 @@ exports.visit = visit;
 exports.visitAsync = visitAsync;
 
 
-/***/ })
+/***/ }
 
 /******/ });
 /************************************************************************/
@@ -8636,23 +8641,16 @@ exports.visitAsync = visitAsync;
 /******/ })();
 /******/ 
 /************************************************************************/
-var __webpack_exports__ = {};
 
-// EXPORTS
-__nccwpck_require__.d(__webpack_exports__, {
-  o: () => (/* reexport */ ActionDistributions),
-  Y: () => (/* reexport */ GENERATED_BY)
-});
+;// external "node:assert/strict"
 
-;// CONCATENATED MODULE: external "node:assert/strict"
-const strict_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:assert/strict");
-;// CONCATENATED MODULE: external "node:crypto"
-const external_node_crypto_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:crypto");
-;// CONCATENATED MODULE: external "node:fs"
-const external_node_fs_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:fs");
-;// CONCATENATED MODULE: external "node:path"
-const external_node_path_namespaceObject = __WEBPACK_EXTERNAL_createRequire(import.meta.url)("node:path");
-;// CONCATENATED MODULE: ./src/DistributionArtifacts.js
+;// external "node:crypto"
+
+;// external "node:fs"
+
+;// external "node:path"
+
+;// ./src/DistributionArtifacts.js
 
 
 
@@ -8664,26 +8662,26 @@ class DistributionArtifacts {
 	}
 
 	read(directory, workspace, packages) {
-		strict_namespaceObject(external_node_path_namespaceObject.isAbsolute(workspace), "Expected an absolute build workspace");
-		const prefix = external_node_path_namespaceObject.relative(external_node_path_namespaceObject.parse(workspace).root, workspace);
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.isAbsolute(workspace), "Expected an absolute build workspace");
+		const prefix = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.relative(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.parse(workspace).root, workspace);
 		const outputs = packages.flatMap((entry) => this.outputs.paths(entry));
 		const found = new Set();
 		const files = [];
 		this.bytes = 0;
 		// download-artifact flattens a single artifact and separates multiple artifacts.
-		const roots = external_node_fs_namespaceObject.existsSync(external_node_path_namespaceObject.join(directory, prefix))
+		const roots = __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.existsSync(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(directory, prefix))
 			? [directory]
-			: external_node_fs_namespaceObject.readdirSync(directory)
+			: __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.readdirSync(directory)
 					.sort()
-					.map((name) => external_node_path_namespaceObject.join(directory, name));
+					.map((name) => __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(directory, name));
 		for (const root of roots) {
 			this.requireDirectory(root);
-			const built = external_node_path_namespaceObject.join(root, prefix);
+			const built = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, prefix);
 			const selected = outputs.filter((output) =>
-				external_node_fs_namespaceObject.existsSync(external_node_path_namespaceObject.join(built, output)),
+				__WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.existsSync(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(built, output)),
 			);
 			if (!selected.length) continue;
-			strict_namespaceObject.equal(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(
 				packages.filter((entry) =>
 					this.outputs.paths(entry).some((output) => selected.includes(output)),
 				).length,
@@ -8692,17 +8690,17 @@ class DistributionArtifacts {
 			);
 			// Validate ancestors before traversing any downloaded output.
 			for (const output of selected) {
-				strict_namespaceObject(!found.has(output), `Duplicate build output: ${output}`);
+				__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(!found.has(output), `Duplicate build output: ${output}`);
 				let parent = root;
 				for (const part of `${prefix}/${output}`.split("/")) {
-					parent = external_node_path_namespaceObject.join(parent, part);
+					parent = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(parent, part);
 					this.requireDirectory(parent);
 				}
 				found.add(output);
 			}
 			const entries = [];
 			this.walk(built, "", entries);
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				entries.every((file) =>
 					selected.some((output) => file.path.startsWith(`${output}/`)),
 				),
@@ -8710,13 +8708,13 @@ class DistributionArtifacts {
 			);
 			files.push(...entries);
 		}
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			files.length > 0 && files.length <= 1000,
 			"Invalid distribution file count",
 		);
 		const names = new Set(files.map((file) => file.path));
 		for (const output of outputs) {
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				found.has(output) &&
 					this.options.requiredFiles.every((name) =>
 						names.has(`${output}/${name}`),
@@ -8729,36 +8727,36 @@ class DistributionArtifacts {
 	}
 
 	requireDirectory(directory) {
-		const stat = external_node_fs_namespaceObject.lstatSync(directory);
-		strict_namespaceObject(
+		const stat = __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.lstatSync(directory);
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			stat.isDirectory() && !stat.isSymbolicLink(),
 			"Distribution symlinks are unsupported; expected a directory",
 		);
 	}
 
 	walk(root, relative, files) {
-		for (const entry of external_node_fs_namespaceObject.readdirSync(external_node_path_namespaceObject.join(root, relative), {
+		for (const entry of __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.readdirSync(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, relative), {
 			withFileTypes: true,
 		})) {
 			const name = relative ? `${relative}/${entry.name}` : entry.name;
-			strict_namespaceObject(this.options.safePath(name), "Unsafe distribution path");
-			strict_namespaceObject(!entry.isSymbolicLink(), "Distribution symlinks are unsupported");
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(this.options.safePath(name), "Unsafe distribution path");
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(!entry.isSymbolicLink(), "Distribution symlinks are unsupported");
 			if (entry.isDirectory()) {
 				this.walk(root, name, files);
 				continue;
 			}
-			strict_namespaceObject(entry.isFile(), "Expected a regular distribution file");
-			const filename = external_node_path_namespaceObject.join(root, name);
-			const stat = external_node_fs_namespaceObject.statSync(filename);
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(entry.isFile(), "Expected a regular distribution file");
+			const filename = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_default__.join(root, name);
+			const stat = __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.statSync(filename);
 			this.bytes += stat.size;
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				stat.size <= 50 * 1024 * 1024 && this.bytes <= this.options.maxBytes,
 				"Distribution artifacts exceed size limit",
 			);
-			strict_namespaceObject(files.length < 1000, "Invalid distribution file count");
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(files.length < 1000, "Invalid distribution file count");
 			files.push({
 				path: name,
-				contents: external_node_fs_namespaceObject.readFileSync(filename).toString("base64"),
+				contents: __WEBPACK_EXTERNAL_MODULE_node_fs_75ed2103_default__.readFileSync(filename).toString("base64"),
 			});
 		}
 	}
@@ -8766,7 +8764,7 @@ class DistributionArtifacts {
 
 
 
-;// CONCATENATED MODULE: ./src/DistributionCommit.js
+;// ./src/DistributionCommit.js
 class DistributionCommit {
 	constructor(github, repo) {
 		this.github = github;
@@ -8831,7 +8829,7 @@ class DistributionCommit {
 
 
 
-;// CONCATENATED MODULE: ./src/DistributionOptions.js
+;// ./src/DistributionOptions.js
 
 
 const AUTHOR_PRESETS = {
@@ -8866,17 +8864,17 @@ class DistributionOptions {
 		this.authors = this.authorRules(
 			options.pullRequestAuthors ?? '["dependabot","renovate"]',
 		);
-		strict_namespaceObject.equal(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(
 			new Set(this.directories).size,
 			this.directories.length,
 			"Duplicate working directory",
 		);
 		for (const directory of this.directories) {
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				directory === "." || this.safePattern(directory),
 				"Invalid working directory",
 			);
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				!this.directories.some(
 					(other) =>
 						other !== directory &&
@@ -8885,31 +8883,31 @@ class DistributionOptions {
 				"Overlapping working directories",
 			);
 		}
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			this.outputDirectories.length > 0 &&
 				this.outputDirectories.every((entry) => this.safePattern(entry)),
 			"Invalid output directory",
 		);
 		this.validateOutputDirectories(this.outputDirectories);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			Number.isSafeInteger(this.maxBytes / 1024 / 1024) &&
 				this.maxBytes >= 1024 * 1024 &&
 				this.maxBytes <= 128 * 1024 * 1024,
 			"Artifact size must be an integer between 1 and 128 MiB",
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			this.requiredFiles.every((file) => this.safePath(file)),
 			"Invalid required file",
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			/^[a-zA-Z0-9_][a-zA-Z0-9_:-]*$/.test(this.buildScript),
 			"Invalid npm script name",
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			/^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,79}$/.test(this.artifactName),
 			"Invalid artifact name",
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			typeof this.commitMessage === "string" &&
 				this.commitMessage.trim() &&
 				!/[\r\n]/.test(this.commitMessage),
@@ -8918,7 +8916,7 @@ class DistributionOptions {
 	}
 
 	lines(value) {
-		strict_namespaceObject(typeof value === "string", "Expected newline-separated input");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(typeof value === "string", "Expected newline-separated input");
 		return value
 			.split(/\r?\n/)
 			.map((line) => line.trim())
@@ -8947,29 +8945,29 @@ class DistributionOptions {
 
 	authorRules(value) {
 		const rules = JSON.parse(value);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			Array.isArray(rules) && rules.length > 0,
 			"Expected allowed PR authors",
 		);
 		return rules.map((entry) => {
 			const rule = typeof entry === "string" ? AUTHOR_PRESETS[entry] : entry;
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				rule &&
 					typeof rule.login === "string" &&
 					/^[a-zA-Z0-9-]+(?:\[bot\])?$/.test(rule.login),
 				"Invalid PR author login or preset",
 			);
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				Number.isSafeInteger(rule.id) && rule.id > 0,
 				"Expected immutable PR author ID",
 			);
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				rule["branch-prefix"] === undefined ||
 					(typeof rule["branch-prefix"] === "string" &&
 						rule["branch-prefix"].length > 0),
 				"Invalid author branch prefix",
 			);
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				rule["commit-message-suffix"] === undefined ||
 					(typeof rule["commit-message-suffix"] === "string" &&
 						!/[\r\n]/.test(rule["commit-message-suffix"])),
@@ -8992,7 +8990,7 @@ class DistributionOptions {
 	}
 
 	validateOutputDirectories(directories) {
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			new Set(directories).size === directories.length &&
 				!directories.some((directory) =>
 					directories.some((other) => directory.startsWith(`${other}/`)),
@@ -9023,7 +9021,7 @@ class DistributionOptions {
 
 
 
-;// CONCATENATED MODULE: ./src/DistributionOutputs.js
+;// ./src/DistributionOutputs.js
 
 
 
@@ -9040,13 +9038,13 @@ class DistributionOutputs {
 		if (!this.options.outputDirectories.some((output) => /[*?]/.test(output)))
 			return;
 		if (!packages.length) return;
-		strict_namespaceObject(ref, "Expected a trusted revision for output discovery");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(ref, "Expected a trusted revision for output discovery");
 		const { data } = await this.github.rest.git.getTree({
 			...this.repo,
 			tree_sha: ref,
 			recursive: "1",
 		});
-		strict_namespaceObject(!data.truncated, "Cannot discover outputs from a truncated tree");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(!data.truncated, "Cannot discover outputs from a truncated tree");
 		for (const directory of packages) {
 			const outputs = this.options.outputDirectories.flatMap((output) => {
 				const pattern = directory === "." ? output : `${directory}/${output}`;
@@ -9063,19 +9061,19 @@ class DistributionOutputs {
 			(entry) =>
 				this.options.safePath(entry.path) &&
 				!entry.path.split("/").includes("node_modules") &&
-				external_node_path_namespaceObject.posix.matchesGlob(entry.path, pattern),
+				__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.matchesGlob(entry.path, pattern),
 		);
 		const directories = [];
 		for (const entry of matches) {
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				entry.mode !== "120000" && entry.type !== "commit",
 				"Output patterns cannot select symlinks or submodules",
 			);
 			if (entry.type !== "tree") continue;
-			strict_namespaceObject(entry.mode === "040000", "Expected a regular output directory");
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(entry.mode === "040000", "Expected a regular output directory");
 			directories.push(entry.path);
 		}
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			directories.length,
 			`Output pattern matched no directories: ${pattern}`,
 		);
@@ -9085,7 +9083,7 @@ class DistributionOutputs {
 	paths(directory) {
 		const resolved = this.resolved.get(directory);
 		if (resolved) return resolved;
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			!this.options.outputDirectories.some((output) => /[*?]/.test(output)),
 			"Output patterns must be resolved from the trusted revision",
 		);
@@ -9103,7 +9101,7 @@ class DistributionOutputs {
 
 
 
-;// CONCATENATED MODULE: ./src/DistributionPackages.js
+;// ./src/DistributionPackages.js
 
 
 
@@ -9119,13 +9117,13 @@ class DistributionPackages {
 		// Explicit directories retain their existing allowlist semantics.
 		if (patterns.length && patterns.every((entry) => !/[*?]/.test(entry)))
 			return patterns;
-		strict_namespaceObject(ref, "Expected a repository revision for package discovery");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(ref, "Expected a repository revision for package discovery");
 		const { data } = await this.github.rest.git.getTree({
 			...this.repo,
 			tree_sha: ref,
 			recursive: "1",
 		});
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			!data.truncated,
 			"Cannot discover packages from a truncated repository tree",
 		);
@@ -9133,14 +9131,14 @@ class DistributionPackages {
 		const actions = new Set(
 			data.tree
 				.filter((entry) =>
-					["action.yml", "action.yaml"].includes(external_node_path_namespaceObject.posix.basename(entry.path)),
+					["action.yml", "action.yaml"].includes(__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.basename(entry.path)),
 				)
-				.map((entry) => external_node_path_namespaceObject.posix.dirname(entry.path)),
+				.map((entry) => __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.dirname(entry.path)),
 		);
 		const packages = [];
 		for (const entry of data.tree) {
-			if (external_node_path_namespaceObject.posix.basename(entry.path) !== "package.json") continue;
-			const directory = external_node_path_namespaceObject.posix.dirname(entry.path);
+			if (__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.basename(entry.path) !== "package.json") continue;
+			const directory = __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.dirname(entry.path);
 			if (
 				directory !== "." &&
 				(!this.options.safePath(directory) ||
@@ -9150,15 +9148,15 @@ class DistributionPackages {
 			if (
 				this.options.outputDirectories.some(
 					(output) =>
-						external_node_path_namespaceObject.posix.matchesGlob(directory, `**/${output}`) ||
-						external_node_path_namespaceObject.posix.matchesGlob(directory, `**/${output}/**`),
+						__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.matchesGlob(directory, `**/${output}`) ||
+						__WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.matchesGlob(directory, `**/${output}/**`),
 				)
 			)
 				continue;
-			if (!selected.some((pattern) => external_node_path_namespaceObject.posix.matchesGlob(directory, pattern)))
+			if (!selected.some((pattern) => __WEBPACK_EXTERNAL_MODULE_node_path_02319fef_posix__.matchesGlob(directory, pattern)))
 				continue;
 			if (!patterns.length && !actions.has(directory)) continue;
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				entry.type === "blob" && entry.mode === "100644",
 				"Expected a regular package manifest",
 			);
@@ -9166,7 +9164,7 @@ class DistributionPackages {
 				...this.repo,
 				file_sha: entry.sha,
 			});
-			strict_namespaceObject(blob.encoding === "base64", "Unsupported manifest encoding");
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(blob.encoding === "base64", "Unsupported manifest encoding");
 			const manifest = JSON.parse(
 				Buffer.from(blob.content, "base64").toString("utf8"),
 			);
@@ -9177,7 +9175,7 @@ class DistributionPackages {
 				packages.push(directory);
 		}
 		packages.sort();
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			!packages.some((directory) =>
 				packages.some(
 					(other) =>
@@ -9195,7 +9193,7 @@ class DistributionPackages {
 
 // EXTERNAL MODULE: ./node_modules/yaml/dist/index.js
 var dist = __nccwpck_require__(8815);
-;// CONCATENATED MODULE: ./src/DistributionWorkflow.js
+;// ./src/DistributionWorkflow.js
 
 
 
@@ -9207,7 +9205,7 @@ class DistributionWorkflow {
 
 	async validate(run) {
 		const { repo, runId, sha } = this.context;
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			/^[a-f0-9]{40}$/.test(sha),
 			"Expected trusted default-branch revision",
 		);
@@ -9215,13 +9213,13 @@ class DistributionWorkflow {
 			...repo,
 			run_id: runId,
 		});
-		strict_namespaceObject.equal(writer.event, "workflow_run", "Expected workflow_run writer");
-		strict_namespaceObject.equal(writer.head_sha, sha, "Unexpected writer revision");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(writer.event, "workflow_run", "Expected workflow_run writer");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(writer.head_sha, sha, "Unexpected writer revision");
 		const workflows = await this.definitions(sha);
 		const configuration = workflows.find(({ path }) => path === writer.path);
 		const filter = configuration?.definition.on?.workflow_run?.workflows;
 		const names = typeof filter === "string" ? [filter] : filter;
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			Array.isArray(names) &&
 				names.length === 1 &&
 				typeof names[0] === "string" &&
@@ -9232,14 +9230,14 @@ class DistributionWorkflow {
 		const matches = workflows.filter(
 			({ path, definition }) => (definition.name ?? path) === names[0],
 		);
-		strict_namespaceObject.equal(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(
 			matches.length,
 			1,
 			"Builder name must resolve to exactly one trusted workflow",
 		);
 		const expected = matches[0];
 		const trigger = expected.definition.on;
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			trigger === "pull_request" ||
 				(Array.isArray(trigger)
 					? trigger.includes("pull_request")
@@ -9250,8 +9248,8 @@ class DistributionWorkflow {
 			...repo,
 			workflow_id: run.workflow_id,
 		});
-		strict_namespaceObject.equal(workflow.path, expected.path, "Unexpected builder workflow");
-		strict_namespaceObject.equal(run.path, expected.path, "Unexpected builder run path");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(workflow.path, expected.path, "Unexpected builder workflow");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(run.path, expected.path, "Unexpected builder run path");
 	}
 
 	async definitions(sha) {
@@ -9266,21 +9264,21 @@ class DistributionWorkflow {
 			}`,
 			{ ...this.context.repo, expression: `${sha}:.github/workflows` },
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			Array.isArray(repository?.object?.entries),
 			"Missing trusted workflow directory",
 		);
 		return repository.object.entries
 			.filter(({ name }) => /\.ya?ml$/.test(name))
 			.map((entry) => {
-				strict_namespaceObject(
+				__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 					(entry.mode === 0o100644 || entry.mode === 0o100755) &&
 						entry.object?.isTruncated === false &&
 						typeof entry.object.text === "string",
 					"Expected complete regular workflow file",
 				);
 				const definition = (0,dist/* parse */.qg)(entry.object.text);
-				strict_namespaceObject(
+				__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 					definition && typeof definition === "object",
 					"Expected workflow mapping",
 				);
@@ -9291,7 +9289,7 @@ class DistributionWorkflow {
 
 
 
-;// CONCATENATED MODULE: ./src/ActionDistributions.js
+;// ./src/ActionDistributions.js
 
 
 
@@ -9353,7 +9351,7 @@ class ActionDistributions {
 	}
 
 	async affectedPackages(pr) {
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			pr.changed_files <= 3000,
 			"PR file list exceeds GitHub's supported limit",
 		);
@@ -9467,22 +9465,22 @@ class ActionDistributions {
 				attempt_number: run.run_attempt,
 			});
 		const started = Date.parse(attempt.run_started_at);
-		strict_namespaceObject(Number.isFinite(started), "Missing run attempt start time");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(Number.isFinite(started), "Missing run attempt start time");
 		const matching = artifacts.filter(
 			(artifact) =>
 				artifact.name.startsWith(`${this.options.artifactName}-${run.id}-`) &&
 				Date.parse(artifact.created_at) >= started,
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			matching.length,
 			"Missing build artifacts from this attempt; rerun all CI jobs",
 		);
-		strict_namespaceObject.equal(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__.equal(
 			new Set(matching.map(({ name }) => name)).size,
 			matching.length,
 			"Duplicate build artifact",
 		);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			matching.every((artifact) => !artifact.expired) &&
 				matching.reduce(
 					(bytes, artifact) => bytes + artifact.size_in_bytes,
@@ -9507,7 +9505,7 @@ class ActionDistributions {
 			tree_sha: source.sha ?? source.pr.head.sha,
 			recursive: "1",
 		});
-		strict_namespaceObject(!tree.truncated, "Cannot compare a truncated repository tree");
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(!tree.truncated, "Cannot compare a truncated repository tree");
 		const existing = new Map();
 		for (const entry of tree.tree) {
 			if (
@@ -9516,7 +9514,7 @@ class ActionDistributions {
 				)
 			)
 				continue;
-			strict_namespaceObject(
+			__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 				entry.type === "tree" ||
 					(entry.type === "blob" && entry.mode === "100644"),
 				"Unsupported distribution file mode",
@@ -9525,7 +9523,7 @@ class ActionDistributions {
 		}
 		const additions = files.filter((file) => {
 			const bytes = Buffer.from(file.contents, "base64");
-			const sha = (0,external_node_crypto_namespaceObject.createHash)("sha1")
+			const sha = __WEBPACK_EXTERNAL_MODULE_node_crypto_803ecaf5_createHash__("sha1")
 				.update(`blob ${bytes.length}\0`)
 				.update(bytes)
 				.digest("hex");
@@ -9547,7 +9545,7 @@ class ActionDistributions {
 			workspace,
 		);
 		const changed = [...additions, ...deletions].map(({ path }) => path);
-		strict_namespaceObject(
+		__WEBPACK_EXTERNAL_MODULE_node_assert_strict_ebf99435_default__(
 			!changed.length,
 			`Distributions are stale. Run the package build scripts and commit their output:\n${changed.join("\n")}`,
 		);
@@ -9597,9 +9595,7 @@ class ActionDistributions {
 
 
 
-;// CONCATENATED MODULE: ./src/index.js
+;// ./src/index.js
 
 
-var __webpack_exports__ActionDistributions = __webpack_exports__.o;
-var __webpack_exports__GENERATED_BY = __webpack_exports__.Y;
-export { __webpack_exports__ActionDistributions as ActionDistributions, __webpack_exports__GENERATED_BY as GENERATED_BY };
+export { ActionDistributions, GENERATED_BY };
