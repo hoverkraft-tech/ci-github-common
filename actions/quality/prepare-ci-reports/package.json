@@ -27,6 +27,6 @@
 		"xml": "1.0.1"
 	},
 	"devDependencies": {
-		"@vercel/ncc": "0.45.0"
+		"@vercel/ncc": "0.45.1"
 	}
 }
