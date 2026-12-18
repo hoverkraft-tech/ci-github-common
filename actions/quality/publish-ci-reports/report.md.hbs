@@ -180,15 +180,13 @@ Configured uploads: **{{coverageDestinations}}**.
 
 {{#if uncovered}}
 <details>
-<summary>Uncovered source lines by project</summary>
+<summary>Uncovered source lines</summary>
 
-| Project | Source | Missed | Lines |
-| ------- | ------ | -----: | ----- |
+| Source | Missed | Lines |
+| ------ | -----: | ----- |
 {{#each uncovered}}
-| {{text project}}{{#if variant}} · {{text variant}}{{/if}} | {{source this}} | {{missed}} | {{#each ranges}}{{range ../file this}}{{#unless @last}}, {{/unless}}{{/each}}{{#if more}}, ...{{/if}} |
+| {{source this}} | {{missed}} | {{#each ranges}}{{range ../file this}}{{#unless @last}}, {{/unless}}{{/each}}{{#if more}}, ...{{/if}} |
 {{/each}}
-
-A line missed by one project may be covered by another.
 
 </details>
 

@@ -365,7 +365,7 @@ describe("PrepareReports", () => {
 		);
 		fs.writeFileSync(
 			path.join(root, "coverage", "Cobertura.xml"),
-			'<coverage><sources/><packages><package><classes><class filename="source.js"><methods><method><lines><line number="3" hits="0"/></lines></method></methods><lines><line number="1" hits="1" branch="true" condition-coverage="50% (1/2)"/><line number="2" hits="0"/></lines></class></classes></package></packages></coverage>',
+			'<coverage><sources/><packages><package><classes><class filename="source.js"><lines><line number="1" hits="1" branch="true" condition-coverage="50% (1/2)"/></lines></class></classes></package></packages></coverage>',
 		);
 		fixture.action.exec = {
 			async getExecOutput(_command, args) {
@@ -397,9 +397,6 @@ describe("PrepareReports", () => {
 			fs.readFileSync(path.join(root, "report.json")),
 		);
 		assert.equal(retained.errors.length, 2);
-		assert.deepEqual(retained.uncovered, [
-			{ file: "app/source.js", lines: [2] },
-		]);
 		assert.match(retained.errors[0], /Error during reading report/);
 		assert.match(
 			fs.readFileSync(path.join(root, "coverage", "Cobertura.xml"), "utf8"),

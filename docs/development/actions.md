@@ -24,8 +24,9 @@ suppresses coverage measurements in the comment even with `comment` selected.
 The Actions summary retains coverage details.
 
 Preparation reads validator exit codes and failure output beside Super-Linter's
-native summary. Coverage preparation records missed lines per project while
-mapping the normalized Cobertura sources. ReportGenerator owns the merged totals.
+native summary. ReportGenerator merges the normalized Cobertura files during
+publication. Its JSON summary supplies the combined totals and its `cjson`
+report supplies uncovered line ranges across all projects.
 Publication reads individual test failures from CTRF artifacts and renders
 diagnostic excerpts as escaped text. Keep large payloads out of step environments.
 The renderer budgets 60,000 UTF-8 bytes for comments and 480,000 for summaries,
