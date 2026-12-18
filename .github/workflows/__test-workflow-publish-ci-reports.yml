@@ -51,6 +51,10 @@ jobs:
               const coverage = JSON.parse(fs.readFileSync(directory + '/coverage/Summary.json', 'utf8')).summary;
               assert.ok(coverage.coverablelines > 0, 'Merged coverage must retain the producers source lines');
               assert.ok(coverage.coveredlines > 0);
+              if (coverage.uncoveredlines > 0 && !body.includes('This summary was shortened.')) {
+                assert.match(body, /<summary>Uncovered source lines/);
+                assert.match(body, /\/blob\/[a-f0-9]+\/actions\/[^)]*#L\d+/);
+              }
               // Check one source per package, including files with the same basename.
               const cobertura = fs.readFileSync(directory + '/coverage/Cobertura.xml', 'utf8');
               const sources = [

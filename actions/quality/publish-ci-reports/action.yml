@@ -139,7 +139,7 @@ runs:
         reports: ${{ steps.collect.outputs.coverage }}
         targetdir: ${{ steps.directory.outputs.publication-path }}/coverage
         toolpath: ${{ runner.temp }}/reportgenerator-5.6.1
-        reporttypes: Cobertura;JsonSummary
+        reporttypes: Cobertura;JsonSummary;cjson
     - name: Prepare coverage upload matrix
       id: coverage-plan
       if: ${{ !cancelled() && steps.coverage.outcome == 'success' }}

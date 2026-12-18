@@ -49,7 +49,7 @@ export class ReportModel {
 						(a.coverage?.linecoverage ?? 101) -
 						(b.coverage?.linecoverage ?? 101),
 				),
-			uncovered: coverage ? this.#uncovered(data.checks) : [],
+			uncovered: coverage ? this.#uncovered(publicationDirectory) : [],
 			jobs: jobs.filter((job) => !job.failed),
 			jobFailures: jobs.filter((job) => job.failed),
 			errors,
@@ -109,26 +109,26 @@ export class ReportModel {
 		};
 	}
 
-	#uncovered(checks) {
-		return checks
-			.filter((check) => check.coverage && !check.errors.length)
-			.flatMap((check) =>
-				(check.uncovered || []).map(({ file, lines }) => {
-					const ranges = [];
-					for (const number of lines) {
-						const previous = ranges.at(-1);
-						if (previous && number === previous.end + 1) previous.end = number;
-						else ranges.push({ start: number, end: number });
-					}
-					return {
-						file,
-						project: check.project === "." ? "Repository" : check.project,
-						variant: CheckSummary.variant(check),
-						missed: lines.length,
-						ranges,
-					};
-				}),
-			)
+	#uncovered(directory) {
+		const file = path.join(directory, "coverage", "coverage.cjson");
+		if (!fs.existsSync(file)) return [];
+		// ReportGenerator's cjson uses status 1 for missed lines and 0 for covered lines.
+		return JSON.parse(fs.readFileSync(file))
+			.map(({ FilePath, LineCoverageStatus }) => {
+				const ranges = [];
+				let missed = 0;
+				for (const [line, status] of Object.entries(LineCoverageStatus)) {
+					const number = Number(line);
+					if (status !== 1 || !Number.isSafeInteger(number) || number < 1)
+						continue;
+					missed++;
+					const previous = ranges.at(-1);
+					if (previous && number === previous.end + 1) previous.end = number;
+					else ranges.push({ start: number, end: number });
+				}
+				return { file: FilePath, missed, ranges };
+			})
+			.filter((item) => item.missed)
 			.sort((a, b) => b.missed - a.missed);
 	}
 }

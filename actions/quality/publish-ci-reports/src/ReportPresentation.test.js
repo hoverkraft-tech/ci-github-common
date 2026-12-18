@@ -57,6 +57,22 @@ const reporters = {
 	coverage: ["auto"],
 };
 
+function writeCoverage(fixture, summary, lineStatus) {
+	const directory = path.join(fixture.publicationDirectory, "coverage");
+	fs.mkdirSync(directory);
+	fs.writeFileSync(
+		path.join(directory, "Summary.json"),
+		JSON.stringify({ summary }),
+	);
+	fs.writeFileSync(
+		path.join(directory, "coverage.cjson"),
+		JSON.stringify([
+			{ FilePath: "./src/source.js", LineCoverageStatus: lineStatus },
+			{ FilePath: "./src/covered.js", LineCoverageStatus: { 1: 0 } },
+		]),
+	);
+}
+
 function testCheck(fixture) {
 	const directory = fixture.write("failures", fixture.report);
 	const tests = [
@@ -267,11 +283,15 @@ describe("ReportPresentation", () => {
 			totalmethods: 2,
 			methodcoverage: 50,
 		};
-		fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
-		fs.writeFileSync(
-			path.join(fixture.publicationDirectory, "coverage/Summary.json"),
-			JSON.stringify({ summary: coverage }),
-		);
+		writeCoverage(fixture, coverage, {
+			1: 1,
+			2: 1,
+			3: 1,
+			4: 0,
+			5: 0,
+			6: 0,
+			7: 1,
+		});
 		const checks = [
 			...["24", "26"].map((runtime) => ({
 				...fixture.report,
@@ -284,7 +304,6 @@ describe("ReportPresentation", () => {
 				...fixture.report,
 				reports: [{ kind: "coverage" }],
 				coverage,
-				uncovered: [{ file: "src/source.js", lines: [1, 2, 3, 7] }],
 			},
 		];
 
@@ -303,7 +322,7 @@ describe("ReportPresentation", () => {
 		assert.match(comment, /source\.js#L1-L3\).+source\.js#L7\)/);
 		assert.doesNotMatch(
 			comment,
-			/0% branches|Test diagnostics|Checks needing attention|NaN/,
+			/0% branches|Test diagnostics|Checks needing attention|NaN|covered\.js/,
 		);
 		assert.equal(failures.length, 0);
 	});
@@ -320,11 +339,7 @@ describe("ReportPresentation", () => {
 				coveredbranches: 1,
 				totalbranches: 2,
 			};
-			fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
-			fs.writeFileSync(
-				path.join(fixture.publicationDirectory, "coverage/Summary.json"),
-				JSON.stringify({ summary: coverage }),
-			);
+			writeCoverage(fixture, coverage, { 1: 0, 2: 0, 3: 0, 4: 1 });
 			const checks = [
 				testCheck(fixture),
 				lintCheck(fixture, "README.md\n 29:13 incorrect term\n</details>"),
@@ -332,7 +347,6 @@ describe("ReportPresentation", () => {
 					...fixture.report,
 					reports: [{ kind: "coverage" }],
 					coverage,
-					uncovered: [{ file: "src/source.js", lines: [7] }],
 				},
 			];
 
@@ -391,18 +405,15 @@ describe("ReportPresentation", () => {
 			coveredlines: 10000,
 			coverablelines: 20000,
 		};
-		const lines = Array.from({ length: 10000 }, (_, index) => 2 * index + 1);
-		fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
-		fs.writeFileSync(
-			path.join(fixture.publicationDirectory, "coverage/Summary.json"),
-			JSON.stringify({ summary: coverage }),
+		const lines = Object.fromEntries(
+			Array.from({ length: 10000 }, (_, index) => [2 * index + 1, 1]),
 		);
+		writeCoverage(fixture, coverage, lines);
 		const checks = [
 			{
 				...fixture.report,
 				coverage,
 				reports: [{ kind: "coverage" }],
-				uncovered: [{ file: "src/app.js", lines }],
 			},
 		];
 
@@ -413,9 +424,9 @@ describe("ReportPresentation", () => {
 		for (const result of [comment, summary]) {
 			assert.match(result, /50% lines/);
 			assert.match(result, /10000 uncovered lines/);
-			assert.match(result, /app.js#L1\)/);
+			assert.match(result, /source\.js#L1\)/);
 			assert.match(result, /shortened/);
-			assert.doesNotMatch(result, /app.js#L19999\)/);
+			assert.doesNotMatch(result, /source\.js#L19999\)/);
 		}
 	});
 
