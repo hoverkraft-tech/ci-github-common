@@ -29,8 +29,9 @@ Prepare consolidated report files and coverage uploads, and publish lint/test an
 Gather normalized reports, publish lint/test annotations, and prepare publication files.
 The [publication workflow](../../../.github/workflows/publish-ci-reports.md)
 owns coverage uploads and final summary/comment delivery.
-Every writable PR gets a compact overview. The comment reporters add category
-diagnostics; the Actions summary always retains all details.
+Every writable PR gets one overview with expandable lint and test failures
+by default. Codecov and Coveralls own coverage details in PRs when selected.
+The Actions summary keeps each category. Large reports link to the artifacts.
 Check out the tested source before calling this action; the reusable workflow does so.
 
 <!-- overview:end -->
@@ -46,14 +47,20 @@ Check out the tested source before calling this action; the reusable workflow do
     job-results: ""
 
     # Newline-separated `annotations`, `comment` and `code-scanning`. Comment adds lint diagnostics to the PR overview.
-    # Default: `annotations`
-    lint-reporters: annotations
+    # Default: `annotations
+    # comment`
+    lint-reporters: |-
+      annotations
+      comment
 
     # Newline-separated `annotations` and `comment`. Comment adds test diagnostics to the PR overview.
-    # Default: `annotations`
-    test-results-reporters: annotations
+    # Default: `annotations
+    # comment`
+    test-results-reporters: |-
+      annotations
+      comment
 
-    # Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto uses GitHub when available and falls back to the comment without an external provider. Comment explicitly includes coverage alongside any provider.
+    # Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto prefers GitHub and falls back to the comment. Codecov or Coveralls suppresses coverage details in the comment even when `comment` is selected.
     # Default: `auto`
     test-coverage-reporters: auto
 ```
@@ -63,12 +70,12 @@ Check out the tested source before calling this action; the reusable workflow do
 
 ## Inputs
 
-| **Input**                     | **Description**                                                                                                                                                                                                                    | **Required** | **Default**   |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ------------- |
-| **`job-results`**             | JSON needs context used to display producer job outcomes.                                                                                                                                                                          | **true**     | -             |
-| **`lint-reporters`**          | Newline-separated `annotations`, `comment` and `code-scanning`. Comment adds lint diagnostics to the PR overview.                                                                                                                  | **false**    | `annotations` |
-| **`test-results-reporters`**  | Newline-separated `annotations` and `comment`. Comment adds test diagnostics to the PR overview.                                                                                                                                   | **false**    | `annotations` |
-| **`test-coverage-reporters`** | Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto uses GitHub when available and falls back to the comment without an external provider. Comment explicitly includes coverage alongside any provider. | **false**    | `auto`        |
+| **Input**                     | **Description**                                                                                                                                                                                                               | **Required** | **Default**                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------- |
+| **`job-results`**             | JSON needs context used to display producer job outcomes.                                                                                                                                                                     | **true**     | -                                                                                               |
+| **`lint-reporters`**          | Newline-separated `annotations`, `comment` and `code-scanning`. Comment adds lint diagnostics to the PR overview.                                                                                                             | **false**    | <!-- textlint-disable --><pre lang="text">annotations&#13;comment</pre><!-- textlint-enable --> |
+| **`test-results-reporters`**  | Newline-separated `annotations` and `comment`. Comment adds test diagnostics to the PR overview.                                                                                                                              | **false**    | <!-- textlint-disable --><pre lang="text">annotations&#13;comment</pre><!-- textlint-enable --> |
+| **`test-coverage-reporters`** | Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto prefers GitHub and falls back to the comment. Codecov or Coveralls suppresses coverage details in the comment even when `comment` is selected. | **false**    | `auto`                                                                                          |
 
 <!-- inputs:end -->
 <!-- secrets:start -->

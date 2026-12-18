@@ -1,56 +1,61 @@
 import fs from "node:fs";
 import path from "node:path";
-import Handlebars from "handlebars";
 import { CheckSummary } from "./CheckSummary.js";
-import { Collection } from "./Collection.js";
+import { ReportDiagnostics } from "./ReportDiagnostics.js";
 
-/** Load normalized report data and escape producer text for the Markdown views. */
+/** Load the selected attempts, their diagnostics and the merged measurements. */
 export class ReportModel {
 	constructor(context) {
 		this.context = context;
 	}
 
-	read({ directory, publicationDirectory, testSummary, steps }) {
+	read({ directory, publicationDirectory, steps }) {
 		const data = JSON.parse(
 			fs.readFileSync(path.join(directory, "collection.json")),
 		);
-		const checks = new CheckSummary(
-			data.checks.map((check) => ({
-				...check,
-				name: this.#escape(check.name),
-				project: this.#escape(check.project),
-				variant: Object.fromEntries(
-					Object.entries(check.variant).map(([key, value]) => [
-						this.#escape(key),
-						this.#escape(value),
-					]),
-				),
-			})),
-		);
+		const checks = new CheckSummary(data.checks);
 		const errors = [
 			...data.errors,
 			...Object.entries(steps)
 				.filter(([, step]) => step.outcome === "failure")
 				.map(([name]) => `Publication step failed: ${name}`),
-		].map((value) => this.#escape(value));
+		];
 		const jobs = Object.entries(data.jobs).map(([name, job]) => ({
-			name: this.#escape(name),
-			result: this.#escape(job.result),
+			name,
+			result: job.result,
 			failed: ["failure", "cancelled"].includes(job.result),
 		}));
-		const model = {
-			tests: checks.section("test"),
-			lint: checks.section("lint"),
-			coverageChecks: checks.rows("coverage"),
+		const { serverUrl, repo, runId } = this.context;
+		const repository = `${serverUrl}/${repo.owner}/${repo.repo}`;
+		const diagnostics = new ReportDiagnostics(data.checks);
+		const tests = checks.section("test");
+		const lint = checks.section("lint");
+		const failedValidators = diagnostics.validators.filter(
+			(item) => item.failed,
+		).length;
+		const coverage = this.#coverage(publicationDirectory);
+		return {
+			...diagnostics,
+			tests,
+			lint,
+			coverage,
+			problems: [...lint.attention, ...tests.attention],
+			failedValidators,
+			passedValidators: diagnostics.validators.length - failedValidators,
+			coverageChecks: checks
+				.rows("coverage")
+				.sort(
+					(a, b) =>
+						(a.coverage?.linecoverage ?? 101) -
+						(b.coverage?.linecoverage ?? 101),
+				),
+			uncovered: coverage ? this.#uncovered(data.checks) : [],
 			jobs: jobs.filter((job) => !job.failed),
 			jobFailures: jobs.filter((job) => job.failed),
 			errors,
-			runUrl: `${this.context.serverUrl}/${this.context.repo.owner}/${this.context.repo.repo}/actions/runs/${this.context.runId}`,
+			runUrl: `${repository}/actions/runs/${runId}`,
+			sourceUrl: `${repository}/blob/${data.sha}`,
 			sha: data.sha.slice(0, 7),
-			testDetails: testSummary || "",
-			coverage: this.#coverage(publicationDirectory),
-			toolSummaries: this.#toolSummaries(data.checks),
-			findings: this.#findings(directory),
 			coverageDestinations: [
 				...(data.native ? ["GitHub Code Quality"] : []),
 				...data.reporters.coverage
@@ -59,50 +64,71 @@ export class ReportModel {
 						(value) => ({ codecov: "Codecov", coveralls: "Coveralls" })[value],
 					),
 			].join(", "),
+			reporters: data.reporters,
+			native: data.native,
 		};
-		model.findingCount = model.findings.length;
-		model.findings = model.findings.slice(0, 50);
-		return { ...model, reporters: data.reporters, native: data.native };
 	}
 
 	#coverage(directory) {
 		const file = path.join(directory, "coverage", "Summary.json");
 		if (!fs.existsSync(file)) return null;
 		const { summary } = JSON.parse(fs.readFileSync(file));
-		return summary?.coverablelines > 0 ? summary : null;
+		if (!(summary?.coverablelines > 0)) return null;
+		const metrics = [
+			[
+				"Lines",
+				summary.linecoverage,
+				summary.coveredlines,
+				summary.coverablelines,
+			],
+			[
+				"Branches",
+				summary.branchcoverage,
+				summary.coveredbranches,
+				summary.totalbranches,
+			],
+			[
+				"Methods",
+				summary.methodcoverage,
+				summary.coveredmethods,
+				summary.totalmethods,
+			],
+		]
+			.filter(([, , , total]) => total > 0)
+			.map(([name, rate, covered, total]) => ({
+				name,
+				rate,
+				covered,
+				total,
+				missed: total - covered,
+			}));
+		return {
+			...summary,
+			metrics,
+			missed: summary.coverablelines - summary.coveredlines,
+		};
 	}
 
-	#findings(directory) {
-		return [...fs.globSync("lint/*.json", { cwd: directory })].flatMap((file) =>
-			(
-				JSON.parse(fs.readFileSync(path.join(directory, file))).diagnostics ||
-				[]
-			).map((item) => ({
-				severity: this.#escape(item.severity || "NOTICE"),
-				message: this.#escape(item.message),
-				file: this.#escape(item.location?.path || ""),
-				line: item.location?.range?.start?.line || "",
-			})),
-		);
-	}
-
-	#toolSummaries(checks) {
-		return checks.flatMap((check) =>
-			check.reports
-				.filter((report) => report.toolOwned)
-				.map((report) => ({
-					name: this.#escape(check.name),
-					markdown: fs.readFileSync(
-						Collection.file(check, report.file),
-						"utf8",
-					),
-				})),
-		);
-	}
-
-	#escape(value) {
-		return Handlebars.escapeExpression(String(value))
-			.replace(/[\\*_{}[\]()|@]/g, "\\$&")
-			.replace(/\r?\n/g, " ");
+	#uncovered(checks) {
+		return checks
+			.filter((check) => check.coverage && !check.errors.length)
+			.flatMap((check) =>
+				(check.uncovered || []).map(({ file, lines }) => {
+					const ranges = [];
+					for (const number of lines) {
+						const previous = ranges.at(-1);
+						if (previous && number === previous.end + 1) previous.end = number;
+						else ranges.push({ start: number, end: number });
+					}
+					return {
+						file,
+						project: check.project === "." ? "Repository" : check.project,
+						variant: CheckSummary.variant(check),
+						missed: lines.length,
+						ranges,
+					};
+				}),
+			)
+			.sort((a, b) => b.missed - a.missed);
 	}
 }

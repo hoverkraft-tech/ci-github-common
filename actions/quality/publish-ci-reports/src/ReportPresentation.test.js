@@ -13,11 +13,7 @@ async function render(fixture, collection, options = {}) {
 			jobs: { checks: { result: "success" } },
 			errors: [],
 			sha: fixture.report.sha,
-			reporters: {
-				lint: ["annotations"],
-				tests: ["annotations"],
-				coverage: ["auto", "codecov", "comment"],
-			},
+			reporters,
 			...collection,
 		}),
 	);
@@ -39,7 +35,6 @@ async function render(fixture, collection, options = {}) {
 		directory: fixture.directory,
 		publicationDirectory: fixture.publicationDirectory,
 		template: path.resolve(import.meta.dirname, "../report.md.hbs"),
-		testSummary: "",
 		steps: {},
 		...options,
 	});
@@ -56,27 +51,77 @@ async function render(fixture, collection, options = {}) {
 	};
 }
 
+const reporters = {
+	lint: ["annotations", "comment"],
+	tests: ["annotations", "comment"],
+	coverage: ["auto"],
+};
+
+function testCheck(fixture) {
+	const directory = fixture.write("failures", fixture.report);
+	const tests = [
+		{
+			status: "failed",
+			name: "rejects duplicates",
+			suite: ["Collection"],
+			filePath: "src/a (1).js",
+			line: 62,
+			message: "Expected an exception",
+			trace: "Detailed test trace\n</pre></details><ScRiPt>",
+			duration: 12,
+		},
+		{ status: "passed", name: "should recover", flaky: true },
+		{ status: "skipped", name: "slow scenario" },
+	];
+	fs.writeFileSync(
+		path.join(directory, "test.json"),
+		JSON.stringify({ results: { tests } }),
+	);
+	return {
+		...fixture.report,
+		directory,
+		reports: [
+			{
+				kind: "test",
+				file: "test.json",
+				summary: { tests: 3, passed: 1, failed: 1, skipped: 1 },
+			},
+		],
+	};
+}
+
+function lintCheck(fixture, output) {
+	return {
+		...fixture.report,
+		name: "Super-Linter",
+		outcome: "failure",
+		reports: [
+			{
+				kind: "lint",
+				toolOwned: true,
+				validators: [
+					{ name: "YAML", failed: false },
+					{ name: "NATURAL_LANGUAGE", failed: true, output },
+				],
+			},
+		],
+	};
+}
+
 describe("ReportPresentation", () => {
-	it("separates report categories and keeps failures visible while escaping producer text", async (t) => {
+	it("keeps failures visible, separates categories and escapes untrusted diagnostics", async (t) => {
 		// Arrange
 		const fixture = createReportFixture(t);
 		const check = {
-			...fixture.report,
+			...testCheck(fixture),
 			project: "packages/<script>|@team/`app`",
 		};
 		const checks = [
 			{
 				...check,
-				reports: [
-					{ kind: "test", summary: { tests: 1, passed: 1, failed: 0 } },
-				],
+				reports: [{ kind: "test", summary: { tests: 1, passed: 1 } }],
 			},
-			{
-				...check,
-				reports: [
-					{ kind: "test", summary: { tests: 2, passed: 1, failed: 1 } },
-				],
-			},
+			check,
 			{
 				...fixture.report,
 				name: "Biome",
@@ -88,18 +133,15 @@ describe("ReportPresentation", () => {
 		const { comment, summary, failures } = await render(
 			fixture,
 			{ checks, errors: ["Worker: Missing required test report."] },
-			{
-				steps: { lint: { outcome: "failure" } },
-				testSummary: "Detailed test trace",
-			},
+			{ steps: { lint: { outcome: "failure" } } },
 		);
 
 		// Assert
-		const lint = comment.split("### Lint\n")[1].split("### Tests\n")[0];
-		const tests = comment
-			.split("### Tests\n")[1]
-			.split("### Test coverage\n")[0];
-		assert.match(tests, /\*\*2 passed\*\* · \*\*1 failed\*\*/);
+		const [lint, tests] = comment.split("### Lint\n")[1].split("### Tests\n");
+		assert.match(
+			comment,
+			/\*\*2 passed\*\* · \*\*1 failed\*\* · \*\*1 skipped\*\*/,
+		);
 		assert.match(tests, /Tests \(2 runs\).*❌ Failed/);
 		assert.doesNotMatch(tests, /Biome|Lint findings/);
 		assert.match(lint, /Biome/);
@@ -108,14 +150,28 @@ describe("ReportPresentation", () => {
 			comment.indexOf("Missing required test report") <
 				comment.indexOf("<details>"),
 		);
-		assert.doesNotMatch(tests, /<details>/);
 		assert.match(comment, /Publication step failed: lint/);
 		assert.ok(
-			comment.includes("packages/&lt;script&gt;\\|\\@team/&#x60;app&#x60;"),
+			comment.includes(
+				"packages/&lt;script&gt;&#124;&#64;team/&#x60;app&#x60;",
+			),
 		);
-		assert.ok(!comment.includes("<script>"));
+		assert.doesNotMatch(comment, /<\/details>\s*<\/details>/);
+		assert.match(
+			comment,
+			/<summary>❌ Tests · Collection › rejects duplicates.*runtime: 24<\/summary>/,
+		);
+		assert.ok(
+			comment.includes(
+				"Expected an exception\nDetailed test trace\n&lt;/pre&gt;&lt;/details&gt;&lt;ScRiPt&gt;",
+			),
+		);
+		assert.ok(
+			comment.includes(`/blob/${fixture.report.sha}/src/a%20%281%29.js#L62`),
+		);
+		assert.match(tests, /Flaky tests · 1/);
+		assert.match(tests, /Skipped tests · 1/);
 		assert.ok(summary.includes("Detailed test trace"));
-		assert.ok(!comment.includes("Detailed test trace"));
 		assert.equal(
 			(comment.match(/<details>/g) || []).length,
 			(comment.match(/<\/details>/g) || []).length,
@@ -123,52 +179,117 @@ describe("ReportPresentation", () => {
 		assert.equal(failures.length, 1);
 	});
 
-	it("shows collected coverage alongside external uploads and retains each runtime's test totals", async (t) => {
+	it("keeps diagnostics in Actions when a category opts out of comments", async (t) => {
 		// Arrange
 		const fixture = createReportFixture(t);
-		const nativeDirectory = fixture.write("native", fixture.report);
-		fs.writeFileSync(
-			path.join(nativeDirectory, "summary.md"),
-			"Super-Linter native details",
+		const checks = [testCheck(fixture), lintCheck(fixture, "incorrect term")];
+
+		// Act
+		const { comment, summary } = await render(fixture, {
+			checks,
+			reporters: { ...reporters, tests: ["annotations"], lint: [] },
+		});
+
+		// Assert
+		assert.doesNotMatch(
+			comment,
+			/Detailed test trace|should recover|incorrect term/,
 		);
+		assert.match(summary, /Detailed test trace/);
+		assert.match(summary, /incorrect term/);
+		assert.match(comment, /1 failed/);
+	});
+
+	it("shows Reviewdog errors with source links and escapes summary-only lint reports", async (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const directory = fixture.write("lint", fixture.report);
+		fs.writeFileSync(
+			path.join(directory, "lint.json"),
+			JSON.stringify({
+				diagnostics: [
+					{
+						severity: "ERROR",
+						code: { value: "no-undef" },
+						message: "x is undefined",
+						location: { path: "src/app.js", range: { start: { line: 42 } } },
+					},
+					{
+						severity: "WARNING",
+						message: "unused import",
+						location: { path: "../outside.js" },
+					},
+				],
+			}),
+		);
+		fs.writeFileSync(
+			path.join(directory, "lint.md"),
+			"<details>failure</details>",
+		);
+		const checks = [
+			{
+				...fixture.report,
+				name: "ESLint",
+				directory,
+				reports: [{ kind: "lint", file: "lint.json", failed: true, issues: 2 }],
+			},
+			{
+				...fixture.report,
+				name: "Super-Linter",
+				directory,
+				outcome: "failure",
+				reports: [{ kind: "lint", file: "lint.md", toolOwned: true }],
+			},
+		];
+
+		// Act
+		const { comment } = await render(fixture, { checks });
+
+		// Assert
+		assert.match(comment, /<summary>❌ ESLint · no-undef/);
+		assert.match(comment, /src\/app.js#L42\)/);
+		assert.match(comment, /x is undefined/);
+		assert.match(comment, /unused import/);
+		assert.doesNotMatch(comment, /\/\.\.\/outside.js/);
+		assert.match(comment, /&lt;details&gt;failure&lt;\/details&gt;/);
+		assert.doesNotMatch(comment, /- ❌ Failed · \*\*ESLint/);
+	});
+
+	it("shows project and merged coverage, links missed ranges and keeps runtime totals", async (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const coverage = {
+			coveredlines: 3,
+			coverablelines: 7,
+			linecoverage: 42.8,
+			totalbranches: 0,
+			coveredmethods: 1,
+			totalmethods: 2,
+			methodcoverage: 50,
+		};
 		fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
 		fs.writeFileSync(
 			path.join(fixture.publicationDirectory, "coverage/Summary.json"),
-			JSON.stringify({
-				summary: {
-					coveredlines: 3,
-					coverablelines: 4,
-					linecoverage: 75,
-					totalbranches: 0,
-				},
-			}),
+			JSON.stringify({ summary: coverage }),
 		);
 		const checks = [
 			...["24", "26"].map((runtime) => ({
 				...fixture.report,
 				variant: { runtime },
 				reports: [
-					{
-						kind: "test",
-						summary: { tests: 3, passed: 2, failed: 0, skipped: 1 },
-					},
+					{ kind: "test", summary: { tests: 3, passed: 2, skipped: 1 } },
 				],
 			})),
 			{
 				...fixture.report,
-				name: "Super-Linter",
-				directory: nativeDirectory,
-				reports: [{ kind: "lint", toolOwned: true, file: "summary.md" }],
-			},
-			{
-				...fixture.report,
 				reports: [{ kind: "coverage" }],
-				coverage: { linecoverage: 75 },
+				coverage,
+				uncovered: [{ file: "src/source.js", lines: [1, 2, 3, 7] }],
 			},
 		];
 
 		// Act
-		const { comment, summary, failures } = await render(fixture, { checks });
+		const { comment, failures } = await render(fixture, { checks });
 
 		// Assert
 		assert.match(
@@ -177,30 +298,125 @@ describe("ReportPresentation", () => {
 		);
 		assert.match(comment, /runtime: 24/);
 		assert.match(comment, /runtime: 26/);
-		assert.match(comment, /\*\*75% lines\*\*/);
-		assert.match(
+		assert.match(comment, /\| Methods \| \*\*50%\*\* \| 1 \/ 2 \| 1 \|/);
+		assert.match(comment, /42.8% \| - \| 4 \|/);
+		assert.match(comment, /source\.js#L1-L3\).+source\.js#L7\)/);
+		assert.doesNotMatch(
 			comment,
-			/Source: merged producer reports, calculated by ReportGenerator/,
+			/0% branches|Test diagnostics|Checks needing attention|NaN/,
 		);
-		assert.match(comment, /Configured uploads: \*\*Codecov\*\*/);
-		assert.doesNotMatch(comment, /0% branches|Super-Linter native details/);
-		assert.match(comment, /Super-Linter.*Native report/);
-		assert.equal(summary.split("Super-Linter native details").length - 1, 1);
 		assert.equal(failures.length, 0);
+	});
 
-		// Coveralls keeps its coverage comment; Common still publishes tests and lint.
-		const coveralls = await render(fixture, {
-			checks,
-			reporters: {
-				lint: ["annotations"],
-				tests: ["annotations"],
-				coverage: ["auto", "coveralls"],
-			},
+	for (const provider of ["codecov", "coveralls"]) {
+		it(`keeps test and validator failures expandable when ${provider} overrides coverage comments`, async (t) => {
+			// Arrange
+			const fixture = createReportFixture(t);
+			const coverage = {
+				linecoverage: 75,
+				coveredlines: 3,
+				coverablelines: 4,
+				branchcoverage: 50,
+				coveredbranches: 1,
+				totalbranches: 2,
+			};
+			fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
+			fs.writeFileSync(
+				path.join(fixture.publicationDirectory, "coverage/Summary.json"),
+				JSON.stringify({ summary: coverage }),
+			);
+			const checks = [
+				testCheck(fixture),
+				lintCheck(fixture, "README.md\n 29:13 incorrect term\n</details>"),
+				{
+					...fixture.report,
+					reports: [{ kind: "coverage" }],
+					coverage,
+					uncovered: [{ file: "src/source.js", lines: [7] }],
+				},
+			];
+
+			// Act
+			const { summary, comment } = await render(fixture, {
+				checks,
+				reporters: { ...reporters, coverage: ["auto", provider, "comment"] },
+			});
+
+			// Assert
+			assert.match(comment, /<summary>❌ Super-Linter · NATURAL/);
+			assert.match(comment, /29:13 incorrect term\n&lt;\/details&gt;/);
+			assert.match(comment, /README.md#L29/);
+			assert.match(comment, /Detailed test trace/);
+			assert.doesNotMatch(
+				comment,
+				/### Test coverage|75%|source\.js|ReportGenerator|[Uu]ncovered/,
+			);
+			assert.match(summary, /\*\*75% lines\*\*/);
+			assert.match(summary, /75% \| 50% \| 1 \|/);
+			assert.match(summary, /Uncovered source lines/);
 		});
-		assert.match(coveralls.comment, /\*\*4 passed\*\*/);
-		assert.match(coveralls.comment, /### Lint/);
-		assert.doesNotMatch(coveralls.comment, /### Test coverage|75%/);
-		assert.match(coveralls.summary, /\*\*75% lines\*\*/);
+	}
+
+	it("bounds multibyte previews before dropping failures and preserves balanced sections", async (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const checks = Array.from({ length: 12 }, () =>
+			lintCheck(fixture, `lint error ${"✨".repeat(20000)}`),
+		);
+
+		// Act
+		const { comment, summary } = await render(fixture, { checks });
+
+		// Assert
+		for (const [result, budget] of [
+			[comment, 60000],
+			[summary, 480000],
+		]) {
+			assert.ok(Buffer.byteLength(result) <= budget);
+			assert.match(result, /lint error/);
+			assert.match(result, /12 failed/);
+			assert.equal(
+				result.match(/<details>/g).length,
+				result.match(/<\/details>/g).length,
+			);
+			assert.ok(result.isWellFormed());
+		}
+	});
+
+	it("keeps coverage totals and sample source links when line ranges exceed both budgets", async (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const coverage = {
+			linecoverage: 50,
+			coveredlines: 10000,
+			coverablelines: 20000,
+		};
+		const lines = Array.from({ length: 10000 }, (_, index) => 2 * index + 1);
+		fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
+		fs.writeFileSync(
+			path.join(fixture.publicationDirectory, "coverage/Summary.json"),
+			JSON.stringify({ summary: coverage }),
+		);
+		const checks = [
+			{
+				...fixture.report,
+				coverage,
+				reports: [{ kind: "coverage" }],
+				uncovered: [{ file: "src/app.js", lines }],
+			},
+		];
+
+		// Act
+		const { comment, summary } = await render(fixture, { checks });
+
+		// Assert
+		for (const result of [comment, summary]) {
+			assert.match(result, /50% lines/);
+			assert.match(result, /10000 uncovered lines/);
+			assert.match(result, /app.js#L1\)/);
+			assert.match(result, /shortened/);
+			assert.doesNotMatch(result, /app.js#L19999\)/);
+		}
 	});
 
 	it("shortens oversized comments without losing failure counts or the complete summary", async (t) => {
@@ -235,12 +451,10 @@ describe("ReportPresentation", () => {
 		assert.ok(summary.length > 60000);
 		assert.ok(comment.length < 60000);
 		assert.match(comment, /\*\*400 failed\*\*/);
-		assert.match(
-			comment,
-			/Passed checks: \*\*1\*\* · Need attention: \*\*30\*\*/,
-		);
+		assert.match(comment, /Needs attention \(30\).*1 passed/);
 		assert.ok(
-			comment.indexOf("**build**: failure") < comment.indexOf("### Lint"),
+			comment.indexOf("**build**: failure") <
+				comment.indexOf("### Checks needing attention"),
 		);
 		assert.equal(
 			failures.length,

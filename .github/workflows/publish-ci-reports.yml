@@ -88,36 +88,34 @@
 #
 # ## Destinations
 #
-# | Input                     | Default       | Supported values                                    |
-# | ------------------------- | ------------- | --------------------------------------------------- |
-# | `lint-reporters`          | `annotations` | `annotations`, `comment`, `code-scanning`           |
-# | `test-results-reporters`  | `annotations` | `annotations`, `comment`                            |
-# | `test-coverage-reporters` | `auto`        | `auto`, `github`, `codecov`, `coveralls`, `comment` |
+# | Input                     | Default                  | Supported values                                    |
+# | ------------------------- | ------------------------ | --------------------------------------------------- |
+# | `lint-reporters`          | `annotations`, `comment` | `annotations`, `comment`, `code-scanning`           |
+# | `test-results-reporters`  | `annotations`, `comment` | `annotations`, `comment`                            |
+# | `test-coverage-reporters` | `auto`                   | `auto`, `github`, `codecov`, `coveralls`, `comment` |
 #
 # Select multiple values on separate lines. An empty string disables that
 # category's additional destinations. The consolidated overview remains available.
 # The final publication job writes the Actions summary and updates one PR comment
 # for the calling workflow, independently of the selected coverage provider.
-# Tests, lint and coverage have separate sections. Failed checks and incomplete
-# evidence stay visible; successful checks are collapsed. The Actions summary
-# includes all diagnostics. Selecting `comment` adds that category's diagnostics
-# or coverage measurements to the compact PR overview.
+# Expand a failed validator or test to see its diagnostic, source location and
+# trace when supplied. Project results, skipped and flaky tests, coverage and
+# workflow jobs have separate collapsed sections. To omit lint or test diagnostics
+# from PRs, remove `comment` from that category. The Actions summary includes
+# all categories. Large reports prioritize failures and link to the artifacts.
 # Read-only forks receive summaries and annotations; PR comments require write access.
 #
 # Coverage `auto` uses GitHub Code Quality when available and falls back to the
-# comment when no external provider is selected. With Codecov or Coveralls,
-# their coverage comment can stay enabled while Common reports tests and lint.
-# Select `comment` explicitly to include coverage alongside any provider.
+# comment when no external provider is selected.
+# Codecov or Coveralls takes precedence over `comment` for coverage. The PR
+# overview names the provider and links to the Actions summary. Lint and test
+# details are independent. With GitHub alone, `comment` can also show coverage.
 # Explicit `github` fails if native publication is unavailable.
 # Native uploads currently support JavaScript, TypeScript, Go, Python and PHP,
 # grouping all projects of each language in one upload. Native processing still
 # needs live Enterprise Cloud acceptance before an enterprise rollout.
 #
-# Codecov and Coveralls use their maintained upload actions and can be combined
-# with `comment`. To include coverage in Common's comment without duplication,
-# disable the provider's additional comment: set `comment: false` in `codecov.yml`
-# ([Codecov documentation](https://docs.codecov.com/docs/pull-request-comments)),
-# or turn off [Coveralls' Leave comments setting](https://docs.coveralls.io/app-notifications#pull-request-comments).
+# Codecov and Coveralls use their maintained upload actions.
 # Common does not modify provider settings or delete their existing comments.
 # Codecov uses OIDC unless the optional `codecov-token` secret is supplied.
 # Service-side comparisons remain owned by the selected service. The overview
@@ -138,7 +136,8 @@
 # across projects; do not add percentages or invent a repository-wide average.
 #
 # Reports expire after seven days. Download the workflow artifacts for full native
-# evidence. The summary links to the originating workflow run.
+# evidence. Large summaries stay in Actions and the artifact. The `markdown` output
+# links to the run when the summary would make downstream job inputs too large.
 #
 # See the [preparation action](../../actions/quality/prepare-ci-reports/README.md)
 # for supported native formats and custom producers.
@@ -153,13 +152,17 @@ on:
       lint-reporters:
         description: Newline-separated `annotations`, `comment` and `code-scanning`. Comment adds diagnostics to the PR overview; empty disables additional destinations.
         type: string
-        default: annotations
+        default: |-
+          annotations
+          comment
       test-results-reporters:
         description: Newline-separated `annotations` and `comment`. Comment adds diagnostics to the PR overview; empty disables additional destinations.
         type: string
-        default: annotations
+        default: |-
+          annotations
+          comment
       test-coverage-reporters:
-        description: Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto uses GitHub when available and falls back to the comment without an external provider. Comment explicitly includes coverage alongside any provider.
+        description: Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto prefers GitHub and falls back to the comment. Codecov or Coveralls suppresses coverage details in the comment even when `comment` is selected.
         type: string
         default: auto
     secrets:
@@ -167,7 +170,7 @@ on:
         description: Optional Codecov token; otherwise use OIDC.
     outputs:
       markdown:
-        description: Consolidated report summary, including coverage delivery failures.
+        description: Consolidated summary or a link for large reports, including coverage delivery failures.
         value: ${{ jobs.publish.outputs.markdown }}
       artifact-id:
         description: Published summary and coverage artifact ID.
@@ -326,7 +329,10 @@ jobs:
             }
             const markdown = fs.readFileSync(process.env.SUMMARY_FILE, 'utf8');
             await core.summary.addRaw(markdown).write();
-            core.setOutput('markdown', markdown);
+            // check-jobs receives toJSON(needs) in one environment variable.
+            // Leave room for other job results and JSON escaping.
+            const link = `${notice}## CI report\n\n[View the full Actions summary](${runUrl}).\n`;
+            core.setOutput('markdown', Buffer.byteLength(JSON.stringify(markdown)) > 90000 ? link : markdown);
             if (failures.length) core.setFailed(failures.join(' '));
       - name: Check comment freshness
         id: current

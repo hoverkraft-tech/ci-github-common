@@ -1,4 +1,4 @@
-/** Group repeated executions within one report category without averaging coverage. */
+/** Count test executions across runtimes and keep project measurements separate. */
 export class CheckSummary {
 	constructor(checks) {
 		this.checks = checks;
@@ -13,9 +13,9 @@ export class CheckSummary {
 			problemChecks: attention.length,
 			passedChecks: successful.length,
 			attention,
-			successful,
+			rows: [...attention, ...successful],
 			...Object.fromEntries(
-				["passed", "failed", "skipped", "unresolved"].map((key) => [
+				["passed", "failed", "skipped", "unresolved", "issues"].map((key) => [
 					key,
 					rows.reduce((total, row) => total + row[key], 0),
 				]),
@@ -28,13 +28,24 @@ export class CheckSummary {
 			check.reports.some((report) => report.kind === kind),
 		);
 		const groups = Map.groupBy(selected, (check) =>
-			JSON.stringify([
-				check.project,
-				check.name,
-				Object.entries(check.variant).sort(),
-			]),
+			CheckSummary.key(check, kind),
 		);
 		return [...groups.values()].map((checks) => this.#row(checks, kind));
+	}
+
+	static key(check, kind) {
+		return JSON.stringify([
+			kind,
+			check.project,
+			check.name,
+			Object.entries(check.variant).sort(),
+		]);
+	}
+
+	static variant(check) {
+		return Object.entries(check.variant)
+			.map(([key, value]) => `${key}: ${value}`)
+			.join(", ");
 	}
 
 	#row(checks, kind) {
@@ -52,18 +63,24 @@ export class CheckSummary {
 			for (const key of Object.keys(totals))
 				totals[key] += report.summary?.[key] || 0;
 		const severity = Math.max(...checks.map((check) => this.#severity(check)));
-		const measurements = new Set(
-			checks
-				.filter((check) => check.coverage && !check.errors.length)
-				.map((check) => `${check.coverage.linecoverage}%`),
+		const measurements = checks
+			.filter((check) => !check.errors.length && check.coverage)
+			.map((check) => check.coverage);
+		const [first] = measurements;
+		const separate = measurements.some((measurement) =>
+			[
+				"linecoverage",
+				"branchcoverage",
+				"coveredlines",
+				"coverablelines",
+				"totalbranches",
+			].some((key) => measurement[key] !== first[key]),
 		);
 		return {
+			key: CheckSummary.key(checks[0], kind),
 			name: checks[0].name,
-			project: checks[0].project,
-			variant:
-				Object.entries(checks[0].variant)
-					.map(([key, value]) => `${key}: ${value}`)
-					.join(", ") || "-",
+			project: checks[0].project === "." ? "Repository" : checks[0].project,
+			variant: CheckSummary.variant(checks[0]),
 			outcome: ["✅ Passed", "Cancelled", "❌ Failed", "⚠️ Invalid report"][
 				severity
 			],
@@ -72,13 +89,13 @@ export class CheckSummary {
 			repeated: checks.length > 1,
 			...totals,
 			unresolved: totals.pending + totals.other,
-			lint: reports.some((report) => report.toolOwned)
-				? "Native report"
-				: reports.reduce((total, report) => total + (report.issues || 0), 0),
-			coverage:
-				measurements.size > 1
-					? "Separate measurements"
-					: [...measurements][0] || "Unavailable",
+			issues: reports.reduce(
+				(total, report) => total + (report.issues || 0),
+				0,
+			),
+			toolOwned: reports.some((report) => report.toolOwned),
+			coverage: separate ? null : first,
+			separate,
 		};
 	}
 

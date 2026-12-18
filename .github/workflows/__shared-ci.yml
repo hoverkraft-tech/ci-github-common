@@ -28,6 +28,7 @@ jobs:
       job-results: ${{ needs.checks.outputs.job-results || toJSON(needs) }}
       lint-reporters: |
         annotations
+        comment
         code-scanning
   test-workflow-publish-ci-reports:
     if: ${{ !cancelled() && needs.reports.result == 'success' }}

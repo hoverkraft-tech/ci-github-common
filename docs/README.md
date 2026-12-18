@@ -10,3 +10,4 @@
 - [ADR 0006: Release public cleanup before internal CI adoption](adr/0006-action-ci-adoption.md)
 
 - [Normal CI and distribution maintenance](adr/0007-reuse-normal-build-artifacts.md)
+- [ADR 0008: Expandable CI diagnostics](adr/0008-expandable-ci-diagnostics.md)

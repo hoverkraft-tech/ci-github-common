@@ -1,171 +1,215 @@
 ## CI report
 
-[Workflow run and full summary]({{runUrl}}) · Commit `{{sha}}`
-
-{{#*inline "testRows"}}
-| Check | Project | Context | Result | Passed | Failed | Skipped |
-| ----- | ------- | ------- | ------ | -----: | -----: | ------: |
+{{#*inline "check"}}{{text name}}{{#if repeated}} ({{executions}} runs){{/if}} | <code>{{text project}}</code> | {{text variant}}{{/inline}}
+{{#*inline "testList"}}
+| Test | Project and runtime | Source |
+| ---- | ------------------- | ------ |
 {{#each this}}
-| {{name}}{{#if repeated}} ({{executions}} runs){{/if}} | `{{project}}` | {{variant}} | {{outcome}} | {{passed}} | {{failed}} | {{skipped}} |
-{{/each}}
-{{/inline}}
-{{#*inline "lintRows"}}
-| Check | Project | Context | Result | Findings |
-| ----- | ------- | ------- | ------ | -------- |
-{{#each this}}
-| {{name}}{{#if repeated}} ({{executions}} runs){{/if}} | `{{project}}` | {{variant}} | {{outcome}} | {{lint}} |
+| {{text title}} | {{text name}}{{#if context}} · {{text context}}{{/if}} | {{source this}} |
 {{/each}}
 {{/inline}}
 {{#if errors}}
 > [!WARNING]
-> **Reporting needs attention.** Results below may be incomplete.
+> **Reporting needs attention.** Results may be incomplete.
 {{#each errors}}
-> - {{this}}
+> - {{text this}}
 {{/each}}
 
 {{/if}}
-{{#if jobFailures.length}}
+{{#if jobFailures}}
 > [!WARNING]
-> **Workflow jobs need attention.** See the [job logs]({{runUrl}}).
+> **Workflow jobs need attention.** [View jobs]({{runUrl}})
 {{#each jobFailures}}
-> - **{{name}}**: {{result}}
+> - **{{text name}}**: {{text result}}
 {{/each}}
 
 {{/if}}
+| Check | Result | Summary |
+| ----- | ------ | ------- |
+{{#if lint.count}}
+| 🧹 Lint | {{#if lint.problemChecks}}❌ Needs attention ({{lint.problemChecks}}){{else}}✅ Passed{{/if}} | {{#if validators}}Validators · {{passedValidators}} passed · {{failedValidators}} failed{{else}}{{lint.passedChecks}} passed{{/if}}{{#if lint.issues}} · {{lint.issues}} findings{{/if}} |
+{{/if}}
+{{#if tests.count}}
+| 🧪 Tests | {{#if tests.problemChecks}}❌ Needs attention{{else}}✅ Passed{{/if}} | **{{tests.passed}} passed** · **{{tests.failed}} failed** · **{{tests.skipped}} skipped**{{#if tests.unresolved}} · {{tests.unresolved}} pending or unknown{{/if}} |
+{{/if}}
+{{#if coverage}}
+| 📊 Coverage | **{{coverage.linecoverage}}% lines** | {{#if coverage.totalbranches}}{{coverage.branchcoverage}}% branches · {{/if}}{{coverage.missed}} uncovered lines |
+{{else}}
+{{#if coverageDestinations}}
+| 📊 Coverage | {{coverageDestinations}} | [Actions summary]({{runUrl}}) |
+{{/if}}
+{{/if}}
+{{#if empty}}
+| Reports | Unavailable | No structured results received |
+{{/if}}
+
+{{#if attention}}
+### Checks needing attention
+
+{{/if}}
+{{#if problems}}
+{{#each problems}}
+- {{outcome}} · **{{text name}}**{{#if repeated}} ({{executions}} runs){{/if}} · {{text project}}{{#if variant}} · {{text variant}}{{/if}}
+{{/each}}
+
+{{/if}}
+{{#each failures}}
+<details>
+<summary>❌ {{text name}} · {{text title}}{{#if context}} · {{text context}}{{/if}}</summary>
+
+{{#if file}}{{source this}}{{/if}}{{#if duration}}{{#if file}} · {{/if}}{{duration}} ms{{/if}}
+
+{{#if output}}
+<pre><code>{{excerpt output}}</code></pre>
+{{else}}
+No diagnostic excerpt available. [Inspect the workflow run]({{@root.runUrl}}).
+{{/if}}
+
+</details>
+
+{{/each}}
+{{#unless compact}}
+{{#if lint.count}}
 ### Lint
 
-{{#if lint.count}}
-Passed checks: **{{lint.passedChecks}}**{{#if lint.problemChecks}} · Need attention: **{{lint.problemChecks}}**{{/if}}{{#if findingCount}} · Findings: **{{findingCount}}**{{/if}}
-
-{{#if lint.attention.length}}
-{{> lintRows lint.attention}}
-
-{{/if}}
-{{#if lint.successful.length}}
 <details>
-<summary>Successful lint checks ({{lint.successful.length}})</summary>
+<summary>{{#if validators}}Validator results ({{validators.length}}){{else}}Results by project{{/if}}</summary>
 
-{{> lintRows lint.successful}}
+| Check | Project | Context | Result | Findings |
+| ----- | ------- | ------- | ------ | -------: |
+{{#each lint.rows}}
+| {{> check}} | {{outcome}} | {{#if toolOwned}}-{{else}}{{issues}}{{/if}} |
+{{/each}}
+{{#if validators}}
+
+| Validator | Context | Result |
+| --------- | ------- | ------ |
+{{#each validators}}
+| {{text validator}} | {{text context}} | {{#if failed}}❌ Failed{{else}}✅ Passed{{/if}} |
+{{/each}}
+{{/if}}
 
 </details>
 
 {{/if}}
-{{else}}
-No lint reports were received.
+{{#each nativeReports}}
+<details>
+<summary>{{text name}} · Lint output{{#if context}} · {{text context}}{{/if}}</summary>
 
-{{/if}}
+<pre><code>{{excerpt output}}</code></pre>
+
+</details>
+
+{{/each}}
 {{#if findings}}
 <details>
-<summary>Lint diagnostics ({{findingCount}})</summary>
+<summary>Other lint findings · {{findings.length}}</summary>
 
-| Level | File | Line | Finding |
-| ----- | ---- | ---: | ------- |
+| Level | Source | Finding |
+| ----- | ------ | ------- |
 {{#each findings}}
-| {{severity}} | {{file}} | {{line}} | {{message}} |
+| {{text severity}} | {{source this}} | {{text output}} |
 {{/each}}
-
-Up to 50 findings are shown. Complete reports are retained in the workflow artifacts.
 
 </details>
 
 {{/if}}
-{{#each toolSummaries}}
-<details>
-<summary>{{name}} native report</summary>
-
-{{{markdown}}}
-
-</details>
-
-{{/each}}
+{{#if tests.count}}
 ### Tests
 
-{{#if tests.count}}
-**{{tests.passed}} passed** · **{{tests.failed}} failed** · **{{tests.skipped}} skipped**{{#if tests.unresolved}} · **{{tests.unresolved}} pending or unknown**{{/if}}
-
-{{#if tests.attention.length}}
-**Checks needing attention**
-
-{{> testRows tests.attention}}
-
-{{/if}}
-{{#if tests.successful.length}}
 <details>
-<summary>Successful test checks ({{tests.successful.length}})</summary>
+<summary>Results by project and runtime ({{tests.count}})</summary>
 
-{{> testRows tests.successful}}
-
-Totals count test executions, including runtime variants.
-
-</details>
-
-{{/if}}
-{{else}}
-No structured test results were received.
-
-{{/if}}
-{{#if testDetails}}
-<details>
-<summary>Test diagnostics</summary>
-
-{{{testDetails}}}
-
-</details>
-
-{{/if}}
-{{#unless omitCoverage}}
-### Test coverage
-
-{{#if coverage}}
-**{{coverage.linecoverage}}% lines**{{#if coverage.totalbranches}} · **{{coverage.branchcoverage}}% branches**{{/if}}
-
-{{coverage.coveredlines}} / {{coverage.coverablelines}} lines covered{{#if coverage.totalbranches}}; {{coverage.coveredbranches}} / {{coverage.totalbranches}} branches covered{{/if}}.
-
-Source: merged producer reports, calculated by ReportGenerator.
-{{#if coverageDestinations}}
-Configured uploads: **{{coverageDestinations}}**. External services may count partial lines differently.
-{{/if}}
-
-{{#if coverageChecks.length}}
-<details>
-<summary>Coverage by project and context</summary>
-
-| Check | Project | Context | Lines |
-| ----- | ------- | ------- | ----: |
-{{#each coverageChecks}}
-| {{name}} | `{{project}}` | {{variant}} | {{coverage}} |
+| Check | Project | Context | Result | Passed | Failed | Skipped |
+| ----- | ------- | ------- | ------ | -----: | -----: | ------: |
+{{#each tests.rows}}
+| {{> check}} | {{outcome}} | {{passed}} | {{failed}} | {{skipped}} |
 {{/each}}
 
-Project measurements are shown separately. The total above merges covered source lines; it does not average percentages.
+Totals count test executions across runtimes.
 
 </details>
 
 {{/if}}
-{{else}}
-No coverage measurement was received.
+{{#if skipped}}
+<details>
+<summary>Skipped tests · {{skipped.length}}</summary>
+
+{{> testList skipped}}
+
+</details>
 
 {{/if}}
+{{#if flaky}}
+<details>
+<summary>Flaky tests · {{flaky.length}}</summary>
+
+{{> testList flaky}}
+
+</details>
+
+{{/if}}
+{{#if coverage}}
+### Test coverage
+
+<details>
+<summary>Coverage by project and context ({{coverageChecks.length}})</summary>
+
+| Metric | Coverage | Covered | Uncovered |
+| ------ | -------: | ------: | --------: |
+{{#each coverage.metrics}}
+| {{name}} | **{{rate}}%** | {{covered}} / {{total}} | {{missed}} |
+{{/each}}
+
+| Check | Project | Context | Lines | Branches | Uncovered lines |
+| ----- | ------- | ------- | ----: | -------: | --------------: |
+{{#each coverageChecks}}
+{{#if coverage}}
+| {{> check}} | {{coverage.linecoverage}}% | {{#if coverage.totalbranches}}{{coverage.branchcoverage}}%{{else}}-{{/if}} | {{subtract coverage.coverablelines coverage.coveredlines}} |
 {{else}}
+| {{> check}} | {{#if separate}}Separate measurements{{else}}Unavailable{{/if}} | - | - |
+{{/if}}
+{{/each}}
+
+ReportGenerator merges covered source lines across projects.
 {{#if coverageDestinations}}
-Coverage destinations: **{{coverageDestinations}}**. Measurements are also in the [Actions summary]({{runUrl}}).
+Configured uploads: **{{coverageDestinations}}**.
+{{/if}}
+
+</details>
+
+{{#if uncovered}}
+<details>
+<summary>Uncovered source lines by project</summary>
+
+| Project | Source | Missed | Lines |
+| ------- | ------ | -----: | ----- |
+{{#each uncovered}}
+| {{text project}}{{#if variant}} · {{text variant}}{{/if}} | {{source this}} | {{missed}} | {{#each ranges}}{{range ../file this}}{{#unless @last}}, {{/unless}}{{/each}}{{#if more}}, ...{{/if}} |
+{{/each}}
+
+A line missed by one project may be covered by another.
+
+</details>
 
 {{/if}}
-{{/unless}}
-{{#if jobs.length}}
+{{/if}}
+{{#if jobs}}
 <details>
 <summary>Workflow jobs</summary>
 
 | Job | Result |
 | --- | ------ |
 {{#each jobs}}
-| {{name}} | {{result}} |
+| {{text name}} | {{text result}} |
 {{/each}}
 
 </details>
 
 {{/if}}
-{{#if truncated}}
-This comment was shortened to fit GitHub's limit. See the [full summary]({{runUrl}}) for all checks and diagnostics.
+{{/unless}}
+{{#if shortened}}
+{{#if comment}}This comment was shortened to fit GitHub's limit. [View the Actions summary]({{runUrl}}).{{else}}This summary was shortened. See the workflow artifacts for complete reports.{{/if}}
 
 {{/if}}
-The required **CI complete** check determines whether this workflow passed. Jobs without structured reports remain available in the [workflow run]({{runUrl}}).
+[Workflow run and artifacts]({{runUrl}}) · Commit `{{sha}}` · **CI complete** determines the final result.

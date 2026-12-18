@@ -182,16 +182,12 @@ jobs:
           script: |
             const fs = require('node:fs');
             const path = require('node:path');
-            core.setOutput('report-directory', fs.mkdtempSync(path.join(process.env.RUNNER_TEMP, 'ci-reports-')));
+            const directory = fs.mkdtempSync(path.join(process.env.GITHUB_WORKSPACE, 'super-linter-output-'));
+            core.setOutput('report-directory', directory);
+            core.setOutput('output-name', path.basename(directory));
             core.setOutput('definition', process.env.REPORT_DEFINITION);
         env:
           REPORT_DEFINITION: '{"name":"Super-Linter","reports":[{"kind":"lint","pattern":"super-linter-summary.md","owner":"tool"}]}'
-      - name: Remove the previous generated summary
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        with:
-          script: |
-            require('node:fs').rmSync('super-linter-output/super-linter-summary.md', { force: true });
-
       - name: Run shared Super-Linter image
         id: lint
         uses: docker://ghcr.io/hoverkraft-tech/docker-base-images/super-linter:2.1.0@sha256:b808b89acf33518813e8efd088cde5f3d9ddf62bbccd14d6bd0124380361d33c
@@ -199,24 +195,12 @@ jobs:
           ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: false
           ENABLE_GITHUB_ACTIONS_STEP_SUMMARY: false
           SAVE_SUPER_LINTER_SUMMARY: true
-          SUPER_LINTER_OUTPUT_DIRECTORY_NAME: super-linter-output
+          SAVE_SUPER_LINTER_OUTPUT: true
+          SUPER_LINTER_OUTPUT_DIRECTORY_NAME: ${{ steps.prepare.outputs.output-name }}
           SUPER_LINTER_SUMMARY_FILE_NAME: super-linter-summary.md
           VALIDATE_ALL_CODEBASE: ${{ inputs.lint-all }}
           DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
           GITHUB_TOKEN: ${{ secrets.github-token || secrets.GITHUB_TOKEN || github.token }} # zizmor: ignore[secrets-outside-env] reusable workflow token override is intentional
-      - name: Stage the native lint summary
-        if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
-        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
-        env:
-          REPORT_DIRECTORY: ${{ steps.prepare.outputs.report-directory }}
-        with:
-          script: |
-            const fs = require('node:fs');
-            const path = require('node:path');
-            const source = 'super-linter-output/super-linter-summary.md';
-            if (fs.existsSync(source) && fs.lstatSync(source).isFile()) {
-              fs.copyFileSync(source, path.join(process.env.REPORT_DIRECTORY, 'super-linter-summary.md'));
-            }
       - name: Prepare and retain reports
         if: ${{ !cancelled() && steps.prepare.outcome == 'success' }}
         uses: $/actions/quality/prepare-ci-reports
@@ -224,6 +208,13 @@ jobs:
           definition: ${{ steps.prepare.outputs.definition }}
           directory: ${{ steps.prepare.outputs.report-directory }}
           outcome: ${{ steps.lint.outcome }}
+      # The image writes root-owned directories. Clean them with the same image.
+      - name: Clean Super-Linter output
+        if: ${{ always() && steps.prepare.outputs.output-name != '' }}
+        uses: docker://ghcr.io/hoverkraft-tech/docker-base-images/super-linter:2.1.0@sha256:b808b89acf33518813e8efd088cde5f3d9ddf62bbccd14d6bd0124380361d33c
+        with:
+          entrypoint: /bin/rm
+          args: -rf -- ${{ steps.prepare.outputs.output-name }}
 
   codeql:
     if: ${{ inputs.codeql-languages }}

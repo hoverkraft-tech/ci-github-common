@@ -1,8 +1,9 @@
 # Gather normalized reports, publish lint/test annotations, and prepare publication files.
 # The [publication workflow](../../../.github/workflows/publish-ci-reports.md)
 # owns coverage uploads and final summary/comment delivery.
-# Every writable PR gets a compact overview. The comment reporters add category
-# diagnostics; the Actions summary always retains all details.
+# Every writable PR gets one overview with expandable lint and test failures
+# by default. Codecov and Coveralls own coverage details in PRs when selected.
+# The Actions summary keeps each category. Large reports link to the artifacts.
 # Check out the tested source before calling this action; the reusable workflow does so.
 name: Publish CI reports
 description: Prepare consolidated report files and coverage uploads, and publish lint/test annotations.
@@ -16,12 +17,16 @@ inputs:
     required: true
   lint-reporters:
     description: Newline-separated `annotations`, `comment` and `code-scanning`. Comment adds lint diagnostics to the PR overview.
-    default: annotations
+    default: |-
+      annotations
+      comment
   test-results-reporters:
     description: Newline-separated `annotations` and `comment`. Comment adds test diagnostics to the PR overview.
-    default: annotations
+    default: |-
+      annotations
+      comment
   test-coverage-reporters:
-    description: Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto uses GitHub when available and falls back to the comment without an external provider. Comment explicitly includes coverage alongside any provider.
+    description: Newline-separated `auto`, `github`, `codecov`, `coveralls` and `comment`. Auto prefers GitHub and falls back to the comment. Codecov or Coveralls suppresses coverage details in the comment even when `comment` is selected.
     default: auto
 outputs:
   artifact-id:
@@ -106,15 +111,14 @@ runs:
         category: ci-lint
         wait-for-processing: true
     - id: tests
-      if: ${{ !cancelled() && steps.collect.outputs.tests == 'true' }}
+      if: ${{ !cancelled() && steps.collect.outputs.tests == 'true' && contains(inputs.test-results-reporters, 'annotations') }}
       uses: ctrf-io/github-test-reporter@15e755e3b91ecb55ad8f58428be50691d30d4c41 # v1.5.0
       with:
         report-path: ${{ steps.directory.outputs.path }}/tests/*.json
         summary-report: false
-        failed-folded-report: true
         summary: false
         pull-request: false
-        annotate: ${{ contains(inputs.test-results-reporters, 'annotations') }}
+        annotate: true
         exit-on-no-files: true
         exit-on-empty: true
       env:
@@ -156,9 +160,7 @@ runs:
         ACTION_PATH: ${{ github.action_path }}
         REPORT_DIRECTORY: ${{ steps.directory.outputs.path }}
         PUBLICATION_DIRECTORY: ${{ steps.directory.outputs.publication-path }}
-        TEST_SUMMARY: ${{ steps.tests.outputs.summary }}
-        # The CTRF report output can exceed the process environment size limit.
-        # Rendering only needs publication outcomes, not other step outputs.
+        # Read CTRF files directly. A formatted trace can exceed the environment size limit.
         PUBLICATION_STEPS: |
           {
             "lint": {"outcome": "${{ steps.lint.outcome }}"},
@@ -170,7 +172,7 @@ runs:
       with:
         script: |
           const { ReportPresentation } = await import(require('node:url').pathToFileURL(`${process.env.ACTION_PATH}/dist/index.js`));
-          await new ReportPresentation({core, context}).render({directory:process.env.REPORT_DIRECTORY,publicationDirectory:process.env.PUBLICATION_DIRECTORY,template:`${process.env.ACTION_PATH}/report.md.hbs`,testSummary:process.env.TEST_SUMMARY,steps:JSON.parse(process.env.PUBLICATION_STEPS)});
+          await new ReportPresentation({core, context}).render({directory:process.env.REPORT_DIRECTORY,publicationDirectory:process.env.PUBLICATION_DIRECTORY,template:`${process.env.ACTION_PATH}/report.md.hbs`,steps:JSON.parse(process.env.PUBLICATION_STEPS)});
     - id: upload
       if: ${{ !cancelled() && steps.collect.outcome == 'success' }}
       uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

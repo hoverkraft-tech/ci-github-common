@@ -17,9 +17,24 @@ The reusable publication workflow owns coverage uploads and final delivery.
 It prepares reports once, uploads selected providers and languages through a
 matrix, then publishes one summary and comment after the uploads finish.
 Every writable PR receives the compact overview, independently of coverage upload
-providers. Tests, lint and coverage have separate sections; failed checks and
-incomplete evidence stay visible. The summary includes full diagnostics, while
-the `comment` reporters opt into category diagnostics in the PR comment.
+providers. Tests, lint and coverage have separate sections. Failed checks and
+incomplete evidence stay visible. The default lint and test reporters include
+annotations and expandable diagnostics in the PR. Selecting Codecov or Coveralls
+suppresses coverage measurements in the comment even with `comment` selected.
+The Actions summary retains coverage details.
+
+Preparation reads validator exit codes and failure output beside Super-Linter's
+native summary. Coverage preparation records missed lines per project while
+mapping the normalized Cobertura sources. ReportGenerator owns the merged totals.
+Publication reads individual test failures from CTRF artifacts and renders
+diagnostic excerpts as escaped text. Keep large payloads out of step environments.
+The renderer budgets 60,000 UTF-8 bytes for comments and 480,000 for summaries,
+leaving room for final publication warnings and comment identity. It drops
+optional tables before reducing failure excerpts. The retained artifacts contain
+the native evidence. Above 90,000 bytes of JSON-encoded Markdown, the workflow's
+`markdown` output sends a link and publication warnings. This leaves room for
+other results when the completion gate reads `toJSON(needs)` in its environment.
+
 The action supplies artifact-relative file paths; upload jobs do not reconstruct
 language-specific paths. An empty matrix is skipped. Upload failures remain
 failures and appear in the final report; other matrix entries still run.
