@@ -35,11 +35,19 @@ jobs:
             const directory = process.env.RUNNER_TEMP + '/ci-report-verification';
             try {
               const body = fs.readFileSync(directory + '/summary.md', 'utf8');
-              assert.equal(body, process.env.MARKDOWN);
-              assert.match(body, /Node.js tests/);
+              if (Buffer.byteLength(JSON.stringify(body)) > 90000) {
+                assert.ok(process.env.MARKDOWN.includes(`[View the full Actions summary](${context.serverUrl}/${context.repo.owner}/${context.repo.repo}/actions/runs/${context.runId})`));
+              } else {
+                assert.equal(body, process.env.MARKDOWN);
+              }
               assert.match(body, /^## CI report\n/);
-              for (const section of ['Tests', 'Lint', 'Test coverage']) assert.ok(body.includes(`### ${section}\n`));
-              assert.match(body, /<summary>Workflow jobs<\/summary>/);
+              if (body.includes('This summary was shortened.')) {
+                for (const category of ['Tests', 'Lint', 'Coverage']) assert.ok(body.includes(` ${category} |`));
+              } else {
+                assert.match(body, /Node.js tests/);
+                for (const section of ['Tests', 'Lint', 'Test coverage']) assert.ok(body.includes(`### ${section}\n`));
+                assert.match(body, /<summary>Workflow jobs<\/summary>/);
+              }
               const coverage = JSON.parse(fs.readFileSync(directory + '/coverage/Summary.json', 'utf8')).summary;
               assert.ok(coverage.coverablelines > 0, 'Merged coverage must retain the producers source lines');
               assert.ok(coverage.coveredlines > 0);

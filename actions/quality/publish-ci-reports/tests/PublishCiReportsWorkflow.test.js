@@ -87,7 +87,14 @@ describe("publish-ci-reports workflow", () => {
 	});
 
 	describe("final summary", () => {
-		for (const [scenario, coverage, preparation, missingComment, notice] of [
+		for (const [
+			scenario,
+			coverage,
+			preparation,
+			missingComment,
+			notice,
+			large,
+		] of [
 			[
 				"failed upload",
 				"failure",
@@ -97,6 +104,14 @@ describe("publish-ci-reports workflow", () => {
 			],
 			["successful upload", "success", "success", false, ""],
 			["no upload selected", "skipped", "success", false, ""],
+			[
+				"failed upload with a large summary",
+				"failure",
+				"success",
+				false,
+				"One or more coverage uploads failed.",
+				true,
+			],
 			[
 				"failed comment rendering",
 				"skipped",
@@ -115,7 +130,8 @@ describe("publish-ci-reports workflow", () => {
 				const comment = missingComment
 					? directory
 					: path.join(directory, "comment.md");
-				fs.writeFileSync(summary, "## CI report\n");
+				const body = `## CI report\n${large ? "✓".repeat(50000) : ""}`;
+				fs.writeFileSync(summary, body);
 				if (!missingComment) fs.writeFileSync(comment, "## CI report\n");
 				const env = {
 					SUMMARY_FILE: summary,
@@ -156,10 +172,18 @@ describe("publish-ci-reports workflow", () => {
 				);
 
 				// Assert
-				assert.equal(outputs.markdown, published);
+				if (large) {
+					assert.ok(outputs.markdown.includes(notice));
+					assert.match(outputs.markdown, /View the full Actions summary/);
+					assert.ok(Buffer.byteLength(outputs.markdown) < 1000);
+					assert.ok(published.endsWith(body));
+				} else assert.equal(outputs.markdown, published);
 				assert.equal(published, fs.readFileSync(summary, "utf8"));
 				if (!missingComment)
-					assert.equal(published, fs.readFileSync(comment, "utf8"));
+					assert.equal(
+						fs.readFileSync(comment, "utf8"),
+						published.replace(body, "## CI report\n"),
+					);
 				if (notice) {
 					assert.ok(published.startsWith("> [!WARNING]\n"));
 					assert.ok(published.includes(notice));

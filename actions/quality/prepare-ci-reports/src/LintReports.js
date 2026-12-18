@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { stripVTControlCharacters } from "node:util";
 import eslintFormatter from "eslint-formatter-rdjson";
+import { ReportFiles } from "./ReportFiles.js";
 import { SourcePaths } from "./SourcePaths.js";
 
 export class LintReports {
@@ -15,7 +16,11 @@ export class LintReports {
 		if (path.basename(file) === "super-linter-summary.md") {
 			const output = `${target}.md`;
 			fs.copyFileSync(file, output);
-			return { file: output, toolOwned: true };
+			return {
+				file: output,
+				toolOwned: true,
+				validators: this.#validators(path.dirname(file)),
+			};
 		}
 		let input = fs.readFileSync(file, "utf8");
 		let format =
@@ -59,5 +64,38 @@ export class LintReports {
 				diagnostics.diagnostics?.some((item) => item.severity === "ERROR") ||
 				false,
 		};
+	}
+
+	// Use Super-Linter's per-validator files. Exit codes are statuses, not finding counts.
+	#validators(directory) {
+		const files = new ReportFiles(directory);
+		const prefix = "super-linter/super-linter-parallel-";
+		const status = `${prefix}command-exit-code-`;
+		const validators = [];
+		for (const file of files.select(`${status}*`).sort()) {
+			const name = path.relative(directory, file).slice(status.length);
+			if (!/^[A-Z0-9_]+$/.test(name)) continue;
+			const code = fs.readFileSync(file, "utf8").trim();
+			if (!/^\d+$/.test(code)) throw new Error(`Invalid exit code for ${name}`);
+			const validator = { name, failed: Number(code) !== 0 };
+			validators.push(validator);
+			if (!validator.failed || name === "GITLEAKS") continue;
+			// Trivy's stderr only contains debugging information.
+			const streams = name === "TRIVY" ? ["stdout"] : ["stdout", "stderr"];
+			const output = streams
+				.flatMap((stream) =>
+					files
+						.select(`${prefix}${stream}-${name}`)
+						.map((source) =>
+							stripVTControlCharacters(fs.readFileSync(source, "utf8"))
+								.replaceAll("/github/workspace/", "")
+								.trim(),
+						),
+				)
+				.join("\n");
+			// The native summary is retained separately. Keep only a preview in report.json.
+			if (output) validator.output = output.slice(0, 16_384).toWellFormed();
+		}
+		return validators;
 	}
 }

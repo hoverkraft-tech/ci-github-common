@@ -100,6 +100,53 @@ describe("PrepareReports", () => {
 		assert.equal(diagnostics[0].code.value, "no-unused-vars");
 	});
 
+	it("retains failed Super-Linter output and counts validators independently of exit codes", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		const output = path.join(fixture.directory, "super-linter");
+		fs.mkdirSync(output);
+		fs.writeFileSync(
+			path.join(fixture.directory, "super-linter-summary.md"),
+			"# Lint",
+		);
+		for (const [file, value] of Object.entries({
+			"command-exit-code-YAML": "0\n",
+			"stdout-YAML": "successful output",
+			"command-exit-code-NATURAL_LANGUAGE": "3\n",
+			"stdout-NATURAL_LANGUAGE":
+				"\u001b[31m/github/workspace/README.md\u001b[0m\n 29:13 incorrect term",
+			"stderr-NATURAL_LANGUAGE": "Try textlint --fix",
+			"command-exit-code-GITLEAKS": "1",
+			"stdout-GITLEAKS": "sensitive finding",
+		}))
+			fs.writeFileSync(
+				path.join(output, `super-linter-parallel-${file}`),
+				value,
+			);
+
+		// Act
+		const { bundle } = await fixture.action.prepare({
+			...fixture.options,
+			outcome: "failure",
+			definition: JSON.stringify({
+				name: "Super-Linter",
+				reports: [{ kind: "lint", pattern: "super-linter-summary.md" }],
+			}),
+		});
+
+		// Assert
+		assert.deepEqual(bundle.errors, []);
+		assert.deepEqual(bundle.reports[0].validators, [
+			{ name: "GITLEAKS", failed: true },
+			{
+				name: "NATURAL_LANGUAGE",
+				failed: true,
+				output: "README.md\n 29:13 incorrect term\nTry textlint --fix",
+			},
+			{ name: "YAML", failed: false },
+		]);
+	});
+
 	for (const rootTag of ["testsuite", "testsuites"])
 		it(`native ${rootTag} failures remain valid evidence and fail the producer`, async (t) => {
 			// Arrange
@@ -318,7 +365,7 @@ describe("PrepareReports", () => {
 		);
 		fs.writeFileSync(
 			path.join(root, "coverage", "Cobertura.xml"),
-			'<coverage><sources/><packages><package><classes><class filename="source.js"><lines><line number="1" hits="1" branch="true" condition-coverage="50% (1/2)"/></lines></class></classes></package></packages></coverage>',
+			'<coverage><sources/><packages><package><classes><class filename="source.js"><methods><method><lines><line number="3" hits="0"/></lines></method></methods><lines><line number="1" hits="1" branch="true" condition-coverage="50% (1/2)"/><line number="2" hits="0"/></lines></class></classes></package></packages></coverage>',
 		);
 		fixture.action.exec = {
 			async getExecOutput(_command, args) {
@@ -350,6 +397,9 @@ describe("PrepareReports", () => {
 			fs.readFileSync(path.join(root, "report.json")),
 		);
 		assert.equal(retained.errors.length, 2);
+		assert.deepEqual(retained.uncovered, [
+			{ file: "app/source.js", lines: [2] },
+		]);
 		assert.match(retained.errors[0], /Error during reading report/);
 		assert.match(
 			fs.readFileSync(path.join(root, "coverage", "Cobertura.xml"), "utf8"),

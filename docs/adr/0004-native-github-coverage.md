@@ -4,6 +4,7 @@
 - Date: 2026-12-02
 - Scope: Common reporting, language and container producers, and consumer CI
 - Supersedes: the reporting implementation in [ADR 0001](0001-bundle-ci-report-parser.md)
+- Publication defaults superseded by [ADR 0008](0008-expandable-ci-diagnostics.md)
 
 ## Context
 
