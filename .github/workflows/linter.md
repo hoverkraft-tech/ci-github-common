@@ -47,6 +47,20 @@ Super-Linter saves its native report for the publisher. Only publish-ci-reports
 displays the consolidated summary; lint annotations remain available.
 CodeQL findings stay in code scanning; Ratchet diagnostics stay in workflow logs.
 
+### Repository settings
+
+Put shared validator switches and file filters in `.github/super-linter.env`.
+Use one unquoted `KEY=value` per line. Empty lines and lines beginning with
+`#` are ignored. Only `VALIDATE_*`, `FILTER_REGEX_INCLUDE` and
+`FILTER_REGEX_EXCLUDE` are accepted. Use `lint-all` to select the Git diff
+or the full repository. Values in `linter-env` override the file.
+
+```dotenv
+FILTER_REGEX_EXCLUDE=(^|/)docs/generated/
+```
+
+Pass the same file to Docker with `--env-file .github/super-linter.env`.
+
 ### Commit messages
 
 Super-Linter uses the repository's commitlint configuration and falls back

@@ -107,3 +107,7 @@ jobs:
     uses: $/.github/workflows/__test-workflow-check-jobs.yml
     permissions:
       contents: read
+  test-workflow-linter:
+    uses: $/.github/workflows/__test-workflow-linter.yml
+    permissions:
+      contents: read

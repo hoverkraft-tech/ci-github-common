@@ -1,0 +1,47 @@
+name: Internal - Tests for linter workflow
+on:
+  workflow_call:
+permissions: {}
+jobs:
+  settings:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check repository settings, caller overrides and rejected variables
+        uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const assert = require("node:assert/strict");
+            const fs = require("node:fs");
+            const query = '.jobs.lint.steps[] | select(.id == "configure") | .with.script';
+            const {stdout} = await exec.getExecOutput("yq", ["-r", query, ".github/workflows/linter.yml"], {silent: true});
+            const AsyncFunction = Object.getPrototypeOf(async () => {}).constructor;
+            const configure = new AsyncFunction("require", "process", "context", "core", stdout);
+            const exported = new Map();
+            const run = () => configure(require, {env: {LINTER_ENV: "VALIDATE_PHP_PSALM=true"}},
+              {eventName: "pull_request"}, {exportVariable: (key, value) => exported.set(key, value)});
+
+            process.chdir(fs.mkdtempSync(process.env.RUNNER_TEMP + "/lint-"));
+            fs.mkdirSync(".github");
+            const file = ".github/super-linter.env";
+            fs.writeFileSync(file, [
+              "# Generated files",
+              "FILTER_REGEX_EXCLUDE=docs/a=b/",
+              "VALIDATE_PHP_PSALM=false",
+              "VALIDATE_PHP_PHPCS=false",
+            ].join("\n"));
+            await run();
+            assert.equal(exported.get("FILTER_REGEX_EXCLUDE"), "docs/a=b/");
+            assert.equal(exported.get("VALIDATE_PHP_PHPCS"), "false");
+            assert.equal(exported.get("VALIDATE_PHP_PSALM"), "true");
+
+            fs.writeFileSync(file, "PATH=/unexpected");
+            await assert.rejects(run, /Invalid .* variable name: PATH/);
+            fs.renameSync(file, ".github/other.env");
+            fs.symlinkSync("other.env", file);
+            await assert.rejects(run, /must be a regular file/);

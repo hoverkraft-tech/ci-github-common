@@ -16,6 +16,20 @@
 # displays the consolidated summary; lint annotations remain available.
 # CodeQL findings stay in code scanning; Ratchet diagnostics stay in workflow logs.
 #
+# ### Repository settings
+#
+# Put shared validator switches and file filters in `.github/super-linter.env`.
+# Use one unquoted `KEY=value` per line. Empty lines and lines beginning with
+# `#` are ignored. Only `VALIDATE_*`, `FILTER_REGEX_INCLUDE` and
+# `FILTER_REGEX_EXCLUDE` are accepted. Use `lint-all` to select the Git diff
+# or the full repository. Values in `linter-env` override the file.
+#
+# ```dotenv
+# FILTER_REGEX_EXCLUDE=(^|/)docs/generated/
+# ```
+#
+# Pass the same file to Docker with `--env-file .github/super-linter.env`.
+#
 # ### Commit messages
 #
 # Super-Linter uses the repository's commitlint configuration and falls back
@@ -116,25 +130,34 @@ jobs:
           PYTHON_LINTER_TOOLCHAIN: ${{ inputs.python-linter-toolchain }}
         with:
           script: |
+            const { lstatSync, readFileSync } = require("node:fs");
             const environment = new Map([
               ["VALIDATE_JAVASCRIPT_TOOLCHAIN", process.env.JAVASCRIPT_LINTER_TOOLCHAIN],
               ["VALIDATE_PYTHON_TOOLCHAIN", process.env.PYTHON_LINTER_TOOLCHAIN],
             ]);
 
-            for (const rawLine of (process.env.LINTER_ENV ?? "").split("\n")) {
-              const line = rawLine.trim();
-              if (line === "") {
-                continue;
-              }
+            function applySettings(source, content, allowedKeys) {
+              for (const rawLine of content.split("\n")) {
+                const line = rawLine.trim();
+                if (!line || line.startsWith("#")) continue;
 
-              const separatorIndex = line.indexOf("=");
-              const key = line.slice(0, separatorIndex).trim();
-              if (separatorIndex <= 0 || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key)) {
-                throw new Error(`Invalid linter-env variable name: ${key}`);
+                const separator = line.indexOf("=");
+                const key = line.slice(0, separator).trim();
+                if (separator <= 0 || !allowedKeys.test(key)) {
+                  throw new Error(`Invalid ${source} variable name: ${key}`);
+                }
+                environment.set(key, line.slice(separator + 1));
               }
-
-              environment.set(key, line.slice(separatorIndex + 1));
             }
+
+            const path = ".github/super-linter.env";
+            const file = lstatSync(path, { throwIfNoEntry: false });
+            if (file) {
+              if (!file.isFile()) throw new Error(`${path} must be a regular file`);
+              // A checkout must not set arbitrary environment variables for later steps.
+              applySettings(path, readFileSync(path, "utf8"), /^(VALIDATE_[A-Z0-9_]+|FILTER_REGEX_(INCLUDE|EXCLUDE))$/);
+            }
+            applySettings("linter-env", process.env.LINTER_ENV ?? "", /^[A-Za-z_][A-Za-z0-9_]*$/);
 
             // Pushes without commits (such as tag creation) also have no range to validate.
             // FIXME: https://github.com/super-linter/super-linter/issues/7968
