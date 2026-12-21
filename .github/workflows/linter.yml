@@ -170,7 +170,7 @@ jobs:
               }
             }
 
-      - uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@3dd979fbf23d337919b7ff1d97148ecb54d94cae # 5.0.0
+      - uses: hoverkraft-tech/ci-github-nodejs/actions/setup-node@8f4aec59f27feb40a346096045a35165589ac67f # 5.0.1
         if: ${{ steps.has-prettier-plugins.outputs.package-json-dir != '' }}
         with:
           working-directory: ${{ steps.has-prettier-plugins.outputs.package-json-dir }}
@@ -190,7 +190,7 @@ jobs:
           REPORT_DEFINITION: '{"name":"Super-Linter","reports":[{"kind":"lint","pattern":"super-linter-summary.md","owner":"tool"}]}'
       - name: Run shared Super-Linter image
         id: lint
-        uses: docker://ghcr.io/hoverkraft-tech/docker-base-images/super-linter:2.1.0@sha256:b808b89acf33518813e8efd088cde5f3d9ddf62bbccd14d6bd0124380361d33c
+        uses: docker://ghcr.io/hoverkraft-tech/docker-base-images/super-linter:2.1.1@sha256:54d5047d577227d41238f83e1c7b8b140c957de6fe7031da62de299bb466f5e2
         env:
           ENABLE_GITHUB_PULL_REQUEST_SUMMARY_COMMENT: false
           ENABLE_GITHUB_ACTIONS_STEP_SUMMARY: false
@@ -211,7 +211,7 @@ jobs:
       # The image writes root-owned directories. Clean them with the same image.
       - name: Clean Super-Linter output
         if: ${{ always() && steps.prepare.outputs.output-name != '' }}
-        uses: docker://ghcr.io/hoverkraft-tech/docker-base-images/super-linter:2.1.0@sha256:b808b89acf33518813e8efd088cde5f3d9ddf62bbccd14d6bd0124380361d33c
+        uses: docker://ghcr.io/hoverkraft-tech/docker-base-images/super-linter:2.1.1@sha256:54d5047d577227d41238f83e1c7b8b140c957de6fe7031da62de299bb466f5e2
         with:
           entrypoint: /bin/rm
           args: -rf -- ${{ steps.prepare.outputs.output-name }}
