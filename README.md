@@ -61,7 +61,7 @@ Grant each job the permissions listed in the workflow or action you call.
 | -------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
 | [Action distributions](actions/action-distributions/README.md)                         | Compare or commit action distributions using the ordinary Node.js CI build artifacts.                                |
 | [Checkout](actions/checkout/README.md)                                                 | Action to checkout the repository compatible for PRs, issues and push events.                                        |
-| [Create and merge Pull Request](actions/create-and-merge-pull-request/README.md)       | Create or update a signed pull request after generating and validating files.                                        |
+| [Create and merge Pull Request](actions/create-and-merge-pull-request/README.md)       | Create or update a signed pull request and wait for GitHub to confirm the merge.                                     |
 | [Create or update comment](actions/create-or-update-comment/README.md)                 | Action to create or update comment in pull request or issue.                                                         |
 | [Download artifacts](actions/download-artifact/README.md)                              | Download every requested artifact ID with the official artifact SDK.                                                 |
 | [Get GitHub Actions bot user](actions/get-github-actions-bot-user/README.md)           | Action to get the GitHub Actions bot user information.                                                               |
