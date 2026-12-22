@@ -12,8 +12,22 @@ export async function run({
 	const maxAttempts = 10;
 	const requiredWorkflowsError = "Required workflow";
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const { args, autoMerge, expectedHeadSha, mergeMethod, pullNumber } =
-		mergeCommand(env, repository);
+	const { repository: settings } = await github.graphql(
+		"query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { autoMergeAllowed } }",
+		context.repo,
+	);
+	const autoMerge = settings?.autoMergeAllowed;
+	if (typeof autoMerge !== "boolean") {
+		throw new Error(
+			`Cannot determine the auto-merge setting for ${repository}.`,
+		);
+	}
+
+	const { args, expectedHeadSha, mergeMethod, pullNumber } = mergeCommand(
+		env,
+		repository,
+		autoMerge,
+	);
 	const getRetryDelayMs = (attempt) => Math.min(1000 * 2 ** attempt, 10000);
 
 	const waitFor = async ({
@@ -69,16 +83,10 @@ export async function run({
 	const waitForMergeablePullRequest = () =>
 		waitFor({
 			run: getPullRequest,
-			isComplete: (pullRequest) => pullRequest.mergeable === true,
-			onAttempt: (pullRequest) => {
-				if (pullRequest.mergeable !== true) {
-					core.debug(
-						`Pull request is not mergeable, mergeable_state: ${pullRequest.mergeable_state}`,
-					);
-				}
-			},
-			getRetryMessage: (_pullRequest, retryDelayMs) =>
-				`Retrying mergeability check in ${retryDelayMs}ms...`,
+			isComplete: (pullRequest) =>
+				pendingAutoMerge(pullRequest) || pullRequest.mergeable === true,
+			getRetryMessage: (pullRequest, retryDelayMs) =>
+				`Pull request mergeability is ${pullRequest.mergeable_state}. Retrying in ${retryDelayMs}ms...`,
 			getFailureMessage: () =>
 				`Pull request #${pullNumber} cannot be retried because it is not mergeable.`,
 			getTimeoutMessage: () =>

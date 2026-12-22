@@ -31,10 +31,10 @@
 ## Overview
 
 Create or update a signed pull request after generating and validating files.
-By default, request an immediate merge with administrator privileges.
-Set `bypass-branch-protection` to `false` for a normal immediate merge.
-Set `auto-merge` to `true` to let GitHub merge after required reviews and checks pass.
-The action checks the pull request head when it submits the request.
+The action verifies the pull request head and reads the repository's auto-merge setting.
+If enabled, GitHub merges once required reviews and checks pass. The action returns as soon as
+GitHub confirms the merge or schedules it.
+If disabled, the action requests an immediate merge with administrator privileges by default.
 
 For this action to work you must explicitly allow GitHub Actions to create pull requests.
 See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository>.
@@ -74,15 +74,9 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
     # Empty includes all changes. Use this to restrict generated updates to their intended files.
     add-paths: ""
 
-    # Let GitHub merge when branch rules are satisfied. Enable auto-merge in repository settings first.
-    # This mode never requests administrator privileges. It returns once GitHub confirms the merge
-    # or enables auto-merge. The merge outputs stay empty while the pull request is pending.
-    #
-    # Default: `false`
-    auto-merge: "false"
-
-    # Request administrator merge privileges with --admin. Requires a token allowed to bypass the repository's rules.
-    # This can bypass required reviews, status checks and merge queues. Ignored when auto-merge is enabled.
+    # Request administrator privileges for an immediate merge when repository auto-merge is disabled.
+    # Set to `false` to respect required reviews, checks and merge queues even in that case.
+    # When the repository allows auto-merge, the action always respects branch rules.
     #
     # Default: `true`
     bypass-branch-protection: "true"
@@ -100,23 +94,21 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
 
 ## Inputs
 
-| **Input**                      | **Description**                                                                                                 | **Required** | **Default**           |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------- | ------------ | --------------------- |
-| **`github-token`**             | GitHub token for creating and merging pull request (permissions contents: write and pull-requests: write).      | **false**    | `${{ github.token }}` |
-|                                | See <https://github.com/peter-evans/create-pull-request#action-inputs>.                                         |              |                       |
-| **`branch`**                   | The pull request branch name                                                                                    | **true**     | -                     |
-| **`title`**                    | The pull request title and, for merge/squash merges, the merged commit title                                    | **true**     | -                     |
-| **`body`**                     | The pull request body                                                                                           | **true**     | -                     |
-| **`commit-message`**           | The commit message for the pull request and, for merge/squash merges, the merged commit body                    | **true**     | -                     |
-| **`add-paths`**                | Newline-separated paths to include in the commit, forwarded to peter-evans/create-pull-request.                 | **false**    | -                     |
-|                                | Empty includes all changes. Use this to restrict generated updates to their intended files.                     |              |                       |
-| **`auto-merge`**               | Let GitHub merge when branch rules are satisfied. Enable auto-merge in repository settings first.               | **false**    | `false`               |
-|                                | This mode never requests administrator privileges. It returns once GitHub confirms the merge                    |              |                       |
-|                                | or enables auto-merge. The merge outputs stay empty while the pull request is pending.                          |              |                       |
-| **`bypass-branch-protection`** | Request administrator merge privileges with --admin. Requires a token allowed to bypass the repository's rules. | **false**    | `true`                |
-|                                | This can bypass required reviews, status checks and merge queues. Ignored when auto-merge is enabled.           |              |                       |
-| **`merge-method`**             | Merge strategy for the created pull request.                                                                    | **false**    | `rebase`              |
-|                                | Valid values: `merge`, `rebase`, `squash`.                                                                      |              |                       |
+| **Input**                      | **Description**                                                                                            | **Required** | **Default**           |
+| ------------------------------ | ---------------------------------------------------------------------------------------------------------- | ------------ | --------------------- |
+| **`github-token`**             | GitHub token for creating and merging pull request (permissions contents: write and pull-requests: write). | **false**    | `${{ github.token }}` |
+|                                | See <https://github.com/peter-evans/create-pull-request#action-inputs>.                                    |              |                       |
+| **`branch`**                   | The pull request branch name                                                                               | **true**     | -                     |
+| **`title`**                    | The pull request title and, for merge/squash merges, the merged commit title                               | **true**     | -                     |
+| **`body`**                     | The pull request body                                                                                      | **true**     | -                     |
+| **`commit-message`**           | The commit message for the pull request and, for merge/squash merges, the merged commit body               | **true**     | -                     |
+| **`add-paths`**                | Newline-separated paths to include in the commit, forwarded to peter-evans/create-pull-request.            | **false**    | -                     |
+|                                | Empty includes all changes. Use this to restrict generated updates to their intended files.                |              |                       |
+| **`bypass-branch-protection`** | Request administrator privileges for an immediate merge when repository auto-merge is disabled.            | **false**    | `true`                |
+|                                | Set to `false` to respect required reviews, checks and merge queues even in that case.                     |              |                       |
+|                                | When the repository allows auto-merge, the action always respects branch rules.                            |              |                       |
+| **`merge-method`**             | Merge strategy for the created pull request.                                                               | **false**    | `rebase`              |
+|                                | Valid values: `merge`, `rebase`, `squash`.                                                                 |              |                       |
 
 <!-- inputs:end -->
 
@@ -131,10 +123,10 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
 
 ## Outputs
 
-| **Output**       | **Description**                                             |
-| ---------------- | ----------------------------------------------------------- |
-| **`merged-ref`** | The fully qualified ref updated by the merge.               |
-| **`merged-sha`** | The commit SHA at the merged ref after the merge completes. |
+| **Output**       | **Description**                                                                  |
+| ---------------- | -------------------------------------------------------------------------------- |
+| **`merged-ref`** | The fully qualified ref updated by the merge. Empty while auto-merge is pending. |
+| **`merged-sha`** | The merged commit SHA. Empty while auto-merge is pending.                        |
 
 <!-- outputs:end -->
 
