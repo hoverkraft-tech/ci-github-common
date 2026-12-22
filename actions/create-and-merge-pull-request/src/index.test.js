@@ -254,7 +254,6 @@ describe("create-and-merge-pull-request", () => {
 	});
 
 	for (const [env, error] of [
-		[{ PULL_REQUEST_NUMBER: "" }, /no pull request to merge/i],
 		[{ BYPASS_BRANCH_PROTECTION: "yes" }, /bypass-branch-protection/],
 		[{ PULL_REQUEST_HEAD_SHA: "" }, /head SHA/],
 		[{ PULL_REQUEST_HEAD_SHA: "not-a-commit" }, /head SHA/],

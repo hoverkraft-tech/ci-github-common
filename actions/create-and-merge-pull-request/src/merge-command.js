@@ -5,11 +5,6 @@ const mergeMethodFlags = {
 };
 
 export function parsePullRequestNumber(pullNumberRaw) {
-	if (!pullNumberRaw) {
-		throw new Error(
-			"No pull request to merge. Check for changes before calling this action.",
-		);
-	}
 	if (!/^[1-9][0-9]*$/.test(pullNumberRaw)) {
 		throw new Error(`Invalid pull request number: ${pullNumberRaw}`);
 	}
