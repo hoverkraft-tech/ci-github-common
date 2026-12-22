@@ -28,6 +28,7 @@ function scenario({ env = {}, mergeResult, pullRequest } = {}) {
 		context: { repo: { owner: "example", repo: "repository" } },
 		core: {
 			debug: mock.fn(),
+			info: mock.fn(),
 			setOutput: (key, value) => {
 				outputs[key] = value;
 			},
@@ -64,6 +65,60 @@ describe("create-and-merge-pull-request", () => {
 			"merged-ref": "refs/heads/main",
 			"merged-sha": mergedSha,
 		});
+	});
+
+	it("requests auto-merge for the expected head without bypassing review or reporting a pending commit as merged", async () => {
+		// Arrange
+		const pullRequest = { state: "open" };
+		const setup = scenario({
+			env: { AUTO_MERGE: "true", MERGE_METHOD: "squash" },
+			pullRequest,
+		});
+		setup.getExecOutput.mock.mockImplementation(async () => {
+			pullRequest.auto_merge = { merge_method: "squash" };
+			return { exitCode: 0 };
+		});
+
+		// Act
+		await run(setup.parameters);
+		const args = setup.getExecOutput.mock.calls[0].arguments[1];
+
+		// Assert
+		assert.ok(args.includes("--auto"));
+		assert.ok(args.includes("--squash"));
+		assert.ok(!args.includes("--admin"));
+		assert.equal(args[args.indexOf("--match-head-commit") + 1], headSha);
+		assert.deepEqual(setup.outputs, {});
+	});
+
+	it("reuses a matching auto-merge request on a repeated run", async () => {
+		// Arrange
+		const setup = scenario({
+			env: { AUTO_MERGE: "true" },
+			pullRequest: { state: "open", auto_merge: { merge_method: "rebase" } },
+		});
+
+		// Act
+		await run(setup.parameters);
+
+		// Assert
+		assert.equal(setup.getExecOutput.mock.callCount(), 0);
+		assert.deepEqual(setup.outputs, {});
+	});
+
+	it("rejects auto-merge confirmation for a different head", async () => {
+		// Arrange
+		const pullRequest = { state: "open" };
+		const setup = scenario({ env: { AUTO_MERGE: "true" }, pullRequest });
+		setup.getExecOutput.mock.mockImplementation(async () => {
+			pullRequest.head = { sha: "c".repeat(40) };
+			pullRequest.auto_merge = { merge_method: "rebase" };
+			return { exitCode: 0 };
+		});
+
+		// Act and assert
+		await assert.rejects(run(setup.parameters), /head changed/);
+		assert.deepEqual(setup.outputs, {});
 	});
 
 	it("branch protection failures never escalate to administrator merge", async () => {
@@ -126,6 +181,7 @@ describe("create-and-merge-pull-request", () => {
 
 	for (const [env, error] of [
 		[{ BYPASS_BRANCH_PROTECTION: "yes" }, /bypass-branch-protection/],
+		[{ AUTO_MERGE: "yes" }, /auto-merge/],
 		[{ PULL_REQUEST_HEAD_SHA: "" }, /head SHA/],
 		[{ PULL_REQUEST_HEAD_SHA: "not-a-commit" }, /head SHA/],
 		[{ PULL_REQUEST_NUMBER: "--admin" }, /pull request number/],

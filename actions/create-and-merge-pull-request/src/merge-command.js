@@ -12,12 +12,23 @@ const parsePullRequestNumber = (pullNumberRaw) => {
 	return Number.parseInt(pullNumberRaw, 10);
 };
 
+function booleanInput(name, value) {
+	if (!["true", "false"].includes(value)) {
+		throw new Error(`${name} must be true or false.`);
+	}
+	return value === "true";
+}
+
 export function mergeCommand(env, repository) {
 	const mergeMethod = (env.MERGE_METHOD ?? "rebase").trim();
 	const mergeCommitTitle = (env.PULL_REQUEST_TITLE ?? "").trim();
 	const mergeCommitMessage = env.PULL_REQUEST_COMMIT_MESSAGE ?? "";
 	const expectedHeadSha = (env.PULL_REQUEST_HEAD_SHA ?? "").trim();
-	const bypassBranchProtection = env.BYPASS_BRANCH_PROTECTION ?? "true";
+	const autoMerge = booleanInput("auto-merge", env.AUTO_MERGE ?? "false");
+	const bypassBranchProtection = booleanInput(
+		"bypass-branch-protection",
+		env.BYPASS_BRANCH_PROTECTION ?? "true",
+	);
 
 	if (!Object.hasOwn(mergeMethodFlags, mergeMethod)) {
 		throw new Error(
@@ -29,9 +40,6 @@ export function mergeCommand(env, repository) {
 		throw new Error(
 			"A valid pull request head SHA from the creation step is required.",
 		);
-	}
-	if (!["true", "false"].includes(bypassBranchProtection)) {
-		throw new Error("bypass-branch-protection must be true or false.");
 	}
 
 	const pullNumber = parsePullRequestNumber(env.PULL_REQUEST_NUMBER ?? "");
@@ -46,7 +54,9 @@ export function mergeCommand(env, repository) {
 		String(pullNumber),
 	];
 
-	if (bypassBranchProtection === "true") {
+	if (autoMerge) {
+		args.push("--auto");
+	} else if (bypassBranchProtection) {
 		args.push("--admin");
 	}
 
@@ -58,5 +68,5 @@ export function mergeCommand(env, repository) {
 		args.push("--body", mergeCommitMessage);
 	}
 
-	return { args, expectedHeadSha, mergeMethod, pullNumber };
+	return { args, autoMerge, expectedHeadSha, mergeMethod, pullNumber };
 }

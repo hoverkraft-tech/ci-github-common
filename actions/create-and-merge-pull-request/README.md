@@ -30,12 +30,11 @@
 
 ## Overview
 
-Action to create and merge Pull Request.
-Set GitHub Actions bot as author, then merge the created commit with the configured strategy.
-Run generation and validation before calling this action. It attempts the merge immediately;
-it does not wait for the pull request's CI or enable GitHub's optional auto-merge feature.
-Administrator bypass is enabled by default. Set bypass-branch-protection to false to request a normal merge.
-A pull request head change after creation prevents the merge.
+Create or update a signed pull request after generating and validating files.
+By default, request an immediate merge with administrator privileges.
+Set `bypass-branch-protection` to `false` for a normal immediate merge.
+Set `auto-merge` to `true` to let GitHub merge after required reviews and checks pass.
+The action checks the pull request head when it submits the request.
 
 For this action to work you must explicitly allow GitHub Actions to create pull requests.
 See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository>.
@@ -75,8 +74,15 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
     # Empty includes all changes. Use this to restrict generated updates to their intended files.
     add-paths: ""
 
+    # Let GitHub merge when branch rules are satisfied. Enable auto-merge in repository settings first.
+    # This mode never requests administrator privileges. It returns once GitHub confirms the merge
+    # or enables auto-merge. The merge outputs stay empty while the pull request is pending.
+    #
+    # Default: `false`
+    auto-merge: "false"
+
     # Request administrator merge privileges with --admin. Requires a token allowed to bypass the repository's rules.
-    # This can bypass required reviews, status checks and merge queues. The expected PR head is still checked.
+    # This can bypass required reviews, status checks and merge queues. Ignored when auto-merge is enabled.
     #
     # Default: `true`
     bypass-branch-protection: "true"
@@ -104,8 +110,11 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
 | **`commit-message`**           | The commit message for the pull request and, for merge/squash merges, the merged commit body                    | **true**     | -                     |
 | **`add-paths`**                | Newline-separated paths to include in the commit, forwarded to peter-evans/create-pull-request.                 | **false**    | -                     |
 |                                | Empty includes all changes. Use this to restrict generated updates to their intended files.                     |              |                       |
+| **`auto-merge`**               | Let GitHub merge when branch rules are satisfied. Enable auto-merge in repository settings first.               | **false**    | `false`               |
+|                                | This mode never requests administrator privileges. It returns once GitHub confirms the merge                    |              |                       |
+|                                | or enables auto-merge. The merge outputs stay empty while the pull request is pending.                          |              |                       |
 | **`bypass-branch-protection`** | Request administrator merge privileges with --admin. Requires a token allowed to bypass the repository's rules. | **false**    | `true`                |
-|                                | This can bypass required reviews, status checks and merge queues. The expected PR head is still checked.        |              |                       |
+|                                | This can bypass required reviews, status checks and merge queues. Ignored when auto-merge is enabled.           |              |                       |
 | **`merge-method`**             | Merge strategy for the created pull request.                                                                    | **false**    | `rebase`              |
 |                                | Valid values: `merge`, `rebase`, `squash`.                                                                      |              |                       |
 
