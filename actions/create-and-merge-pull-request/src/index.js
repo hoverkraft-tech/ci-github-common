@@ -1,12 +1,23 @@
 import { setTimeout as delay } from "node:timers/promises";
-import { mergeCommand, parsePullRequestNumber } from "./merge-command.js";
+import {
+	mergeCommand,
+	mergeMode,
+	parsePullRequestNumber,
+} from "./merge-command.js";
 
 const maxAttempts = 10;
 const mergeTimeoutMinutes = 30;
 
-async function waitForMerge({ getPullRequest, pullNumber, sleep, now }) {
+async function waitForMerge({
+	getPullRequest,
+	requestMerge,
+	pullNumber,
+	sleep,
+	now,
+}) {
 	const deadline = now() + mergeTimeoutMinutes * 60_000;
 	let interval = 1000;
+	let requested = false;
 	while (true) {
 		const pullRequest = await getPullRequest();
 		if (
@@ -23,9 +34,40 @@ async function waitForMerge({ getPullRequest, pullNumber, sleep, now }) {
 				`Timed out after ${mergeTimeoutMinutes} minutes waiting for a verified merge of pull request #${pullNumber}. Check its reviews, checks and merge queue.`,
 			);
 		}
+		if (!requested && !pullRequest.merged) {
+			requested = await requestMerge(pullRequest);
+			if (requested) continue;
+		}
 		await sleep(Math.min(interval, remaining));
 		interval = Math.min(2 * interval, 30_000);
 	}
+}
+
+async function mergePolicy(github, repo, number, bypass) {
+	const { repository } = await github.graphql(
+		`query($owner: String!, $repo: String!, $number: Int!, $bypass: Boolean!) {
+			repository(owner: $owner, name: $repo) {
+				autoMergeAllowed
+				pullRequest(number: $number) {
+					headRefOid
+					isInMergeQueue
+					isMergeQueueEnabled
+					reviewDecision
+					statusCheckRollup @include(if: $bypass) { state }
+				}
+			}
+		}`,
+		{ ...repo, number, bypass },
+	);
+	if (
+		typeof repository?.autoMergeAllowed !== "boolean" ||
+		!repository.pullRequest
+	) {
+		throw new Error(
+			`Cannot determine the auto-merge setting for ${repo.owner}/${repo.repo}.`,
+		);
+	}
+	return repository;
 }
 
 export async function run({
@@ -39,90 +81,80 @@ export async function run({
 }) {
 	const pullNumber = parsePullRequestNumber(env.PULL_REQUEST_NUMBER);
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const { repository: settings } = await github.graphql(
-		`query($owner: String!, $repo: String!, $number: Int!) {
-			repository(owner: $owner, name: $repo) {
-				autoMergeAllowed
-				pullRequest(number: $number) { isInMergeQueue }
-			}
-		}`,
-		{ ...context.repo, number: pullNumber },
-	);
-	const autoMerge = settings?.autoMergeAllowed;
-	if (typeof autoMerge !== "boolean") {
-		throw new Error(
-			`Cannot determine the auto-merge setting for ${repository}.`,
-		);
-	}
-
-	const { args, expectedHeadSha, mergeMethod } = mergeCommand(env, {
+	const { args, expectedHeadSha, mergeMethod, bypass } = mergeCommand(env, {
 		repository,
 		pullNumber,
-		autoMerge,
 	});
+
+	const verifyHead = (sha) => {
+		if (sha !== expectedHeadSha) {
+			throw new Error(
+				`Pull request #${pullNumber} head changed after creation.`,
+			);
+		}
+	};
 
 	const getPullRequest = async () => {
 		const { data: pullRequest } = await github.rest.pulls.get({
 			...context.repo,
 			pull_number: pullNumber,
 		});
-		if (pullRequest.head?.sha !== expectedHeadSha) {
-			throw new Error(
-				`Pull request #${pullNumber} head changed after creation.`,
-			);
-		}
+		verifyHead(pullRequest.head?.sha);
 		if (pullRequest.state === "closed" && !pullRequest.merged) {
 			throw new Error(`Pull request #${pullNumber} closed without merging.`);
 		}
 		return pullRequest;
 	};
 
-	const tryMerge = async (attempt) => {
-		const { exitCode, stdout, stderr } = await exec.getExecOutput("gh", args, {
-			env,
-			ignoreReturnCode: true,
-			silent: true,
-		});
+	let attempts = 0;
+	const requestMerge = async (pr) => {
+		const policy = await mergePolicy(github, context.repo, pullNumber, bypass);
+		const { pullRequest } = policy;
+		verifyHead(pullRequest.headRefOid);
+		if (pullRequest.isInMergeQueue) return true;
+
+		const mode = mergeMode(policy, bypass);
+		if (mode === "--auto" && pr.auto_merge?.merge_method === mergeMethod)
+			return true;
+
+		const checks = pullRequest.statusCheckRollup?.state;
+		if (mode === "--admin" && checks && checks !== "SUCCESS") {
+			if (checks === "PENDING" || checks === "EXPECTED") return false;
+			throw new Error(
+				`Checks failed on pull request #${pullNumber}. Refusing to bypass them.`,
+			);
+		}
+
+		attempts++;
+		if (pr.mergeable !== true) {
+			if (attempts < maxAttempts) return false;
+			throw new Error(
+				`Pull request #${pullNumber} is not mergeable after ${maxAttempts} attempts (${pr.mergeable_state ?? "unknown"}).`,
+			);
+		}
+		const { exitCode, stdout, stderr } = await exec.getExecOutput(
+			"gh",
+			mode ? [...args, mode] : args,
+			{
+				env,
+				ignoreReturnCode: true,
+				silent: true,
+			},
+		);
 		if (exitCode === 0) return true;
 
 		const message = [stdout, stderr].filter(Boolean).join("\n").trim();
-		if (attempt < maxAttempts && message.includes("Required workflow"))
+		if (attempts < maxAttempts && message.includes("Required workflow"))
 			return false;
 		throw new Error(`Failed to merge pull request #${pullNumber}: ${message}`);
 	};
 
-	const ensureMergeRequested = async () => {
-		for (let attempt = 1; attempt <= maxAttempts; attempt++) {
-			const pr = await getPullRequest();
-			if (
-				pr.merged ||
-				settings.pullRequest?.isInMergeQueue ||
-				(autoMerge && pr.auto_merge?.merge_method === mergeMethod)
-			) {
-				return;
-			}
-
-			if (pr.mergeable === true && (await tryMerge(attempt))) return;
-			if (attempt === maxAttempts) {
-				throw new Error(
-					`Pull request #${pullNumber} is not mergeable after ${maxAttempts} attempts (${pr.mergeable_state ?? "unknown"}).`,
-				);
-			}
-
-			const retryDelay = Math.min(1000 * 2 ** (attempt - 1), 10_000);
-			core.debug(
-				`Retrying merge of pull request #${pullNumber} in ${retryDelay}ms...`,
-			);
-			await sleep(retryDelay);
-		}
-	};
-
-	await ensureMergeRequested();
 	core.info(
 		`Waiting for GitHub to confirm the merge of pull request #${pullNumber}.`,
 	);
 	const merged = await waitForMerge({
 		getPullRequest,
+		requestMerge,
 		pullNumber,
 		sleep,
 		now,
