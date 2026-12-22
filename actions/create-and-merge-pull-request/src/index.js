@@ -12,10 +12,8 @@ export async function run({
 	const maxAttempts = 10;
 	const requiredWorkflowsError = "Required workflow";
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const { args, expectedHeadSha, mergeMethod, pullNumber } = mergeCommand(
-		env,
-		repository,
-	);
+	const { args, autoMerge, expectedHeadSha, mergeMethod, pullNumber } =
+		mergeCommand(env, repository);
 	const getRetryDelayMs = (attempt) => Math.min(1000 * 2 ** attempt, 10000);
 
 	const waitFor = async ({
@@ -55,20 +53,22 @@ export async function run({
 			pull_number: pullNumber,
 		});
 
+		if (pullRequest.head?.sha !== expectedHeadSha) {
+			throw new Error(
+				`Pull request #${pullNumber} head changed after creation.`,
+			);
+		}
 		return pullRequest;
 	};
 
+	const pendingAutoMerge = (pullRequest) =>
+		autoMerge &&
+		pullRequest.state === "open" &&
+		pullRequest.auto_merge?.merge_method === mergeMethod;
+
 	const waitForMergeablePullRequest = () =>
 		waitFor({
-			run: async () => {
-				const pullRequest = await getPullRequest();
-				if (pullRequest.head?.sha !== expectedHeadSha) {
-					throw new Error(
-						`Pull request #${pullNumber} head changed after creation; refusing to merge.`,
-					);
-				}
-				return pullRequest;
-			},
+			run: getPullRequest,
 			isComplete: (pullRequest) => pullRequest.mergeable === true,
 			onAttempt: (pullRequest) => {
 				if (pullRequest.mergeable !== true) {
@@ -102,10 +102,11 @@ export async function run({
 		};
 	};
 
-	const verifyMergedPullRequest = async (mergeOutputs) => {
+	const verifyMerge = async (mergeOutputs) => {
 		const pullRequest = await waitFor({
 			run: getPullRequest,
 			isComplete: (currentPullRequest) =>
+				pendingAutoMerge(currentPullRequest) ||
 				Boolean(
 					currentPullRequest.merged &&
 						currentPullRequest.base.ref &&
@@ -116,14 +117,21 @@ export async function run({
 			getFailureMessage: () =>
 				`Pull request merge verification stopped before completion: ${mergeOutputs}`,
 			getTimeoutMessage: () =>
-				`Pull request merge succeeded but timed out while waiting for REST API verification: ${mergeOutputs}`,
+				`Pull request merge command timed out while waiting for REST API verification: ${mergeOutputs}`,
 		});
 
+		if (!pullRequest.merged) {
+			core.info(`Auto-merge is enabled for pull request #${pullNumber}.`);
+			return;
+		}
 		core.setOutput("merged-ref", `refs/heads/${pullRequest.base.ref}`);
 		core.setOutput("merged-sha", pullRequest.merge_commit_sha);
 	};
 
-	await waitForMergeablePullRequest();
+	if (pendingAutoMerge(await waitForMergeablePullRequest())) {
+		core.info(`Auto-merge is already enabled for pull request #${pullNumber}.`);
+		return;
+	}
 
 	const { mergeOutputs } = await waitFor({
 		run: mergePullRequest,
@@ -142,5 +150,5 @@ export async function run({
 			`Failed to merge pull request after ${maxAttempts} attempts`,
 	});
 
-	await verifyMergedPullRequest(mergeOutputs);
+	await verifyMerge(mergeOutputs);
 }
