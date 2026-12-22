@@ -5,7 +5,12 @@ import { run } from "./index.js";
 const headSha = "a".repeat(40);
 const mergedSha = "b".repeat(40);
 
-function scenario({ env = {}, mergeResult, pullRequest } = {}) {
+function scenario({
+	autoMergeAllowed = false,
+	env = {},
+	mergeResult,
+	pullRequest,
+} = {}) {
 	let merged = false;
 	const outputs = {};
 	const get = mock.fn(async () => ({
@@ -24,7 +29,10 @@ function scenario({ env = {}, mergeResult, pullRequest } = {}) {
 		return { exitCode: 0, stdout: "Merged", stderr: "" };
 	});
 	const parameters = {
-		github: { rest: { pulls: { get } } },
+		github: {
+			graphql: async () => ({ repository: { autoMergeAllowed } }),
+			rest: { pulls: { get } },
+		},
 		context: { repo: { owner: "example", repo: "repository" } },
 		core: {
 			debug: mock.fn(),
@@ -67,11 +75,12 @@ describe("create-and-merge-pull-request", () => {
 		});
 	});
 
-	it("requests auto-merge for the expected head without bypassing review or reporting a pending commit as merged", async () => {
+	it("uses repository auto-merge for the expected head without bypassing review", async () => {
 		// Arrange
 		const pullRequest = { state: "open" };
 		const setup = scenario({
-			env: { AUTO_MERGE: "true", MERGE_METHOD: "squash" },
+			autoMergeAllowed: true,
+			env: { MERGE_METHOD: "squash" },
 			pullRequest,
 		});
 		setup.getExecOutput.mock.mockImplementation(async () => {
@@ -91,11 +100,44 @@ describe("create-and-merge-pull-request", () => {
 		assert.deepEqual(setup.outputs, {});
 	});
 
-	it("reuses a matching auto-merge request on a repeated run", async () => {
+	it("returns the verified outputs when GitHub can auto-merge immediately", async () => {
 		// Arrange
 		const setup = scenario({
-			env: { AUTO_MERGE: "true" },
-			pullRequest: { state: "open", auto_merge: { merge_method: "rebase" } },
+			autoMergeAllowed: true,
+			env: { BYPASS_BRANCH_PROTECTION: "false" },
+		});
+
+		// Act
+		await run(setup.parameters);
+
+		// Assert
+		assert.ok(
+			setup.getExecOutput.mock.calls[0].arguments[1].includes("--auto"),
+		);
+		assert.deepEqual(setup.outputs, {
+			"merged-ref": "refs/heads/main",
+			"merged-sha": mergedSha,
+		});
+	});
+
+	it("stops before merging when the repository auto-merge setting is unavailable", async () => {
+		// Arrange
+		const setup = scenario({ autoMergeAllowed: null });
+
+		// Act and assert
+		await assert.rejects(run(setup.parameters), /auto-merge setting/);
+		assert.equal(setup.getExecOutput.mock.callCount(), 0);
+	});
+
+	it("reuses a matching auto-merge request while GitHub recalculates mergeability", async () => {
+		// Arrange
+		const setup = scenario({
+			autoMergeAllowed: true,
+			pullRequest: {
+				state: "open",
+				mergeable: null,
+				auto_merge: { merge_method: "rebase" },
+			},
 		});
 
 		// Act
@@ -109,7 +151,7 @@ describe("create-and-merge-pull-request", () => {
 	it("rejects auto-merge confirmation for a different head", async () => {
 		// Arrange
 		const pullRequest = { state: "open" };
-		const setup = scenario({ env: { AUTO_MERGE: "true" }, pullRequest });
+		const setup = scenario({ autoMergeAllowed: true, pullRequest });
 		setup.getExecOutput.mock.mockImplementation(async () => {
 			pullRequest.head = { sha: "c".repeat(40) };
 			pullRequest.auto_merge = { merge_method: "rebase" };
@@ -151,6 +193,7 @@ describe("create-and-merge-pull-request", () => {
 
 			// Assert
 			assert.ok(args.includes("--admin"));
+			assert.ok(!args.includes("--auto"));
 			assert.equal(args[args.indexOf("--match-head-commit") + 1], headSha);
 		});
 	}
@@ -181,7 +224,6 @@ describe("create-and-merge-pull-request", () => {
 
 	for (const [env, error] of [
 		[{ BYPASS_BRANCH_PROTECTION: "yes" }, /bypass-branch-protection/],
-		[{ AUTO_MERGE: "yes" }, /auto-merge/],
 		[{ PULL_REQUEST_HEAD_SHA: "" }, /head SHA/],
 		[{ PULL_REQUEST_HEAD_SHA: "not-a-commit" }, /head SHA/],
 		[{ PULL_REQUEST_NUMBER: "--admin" }, /pull request number/],
