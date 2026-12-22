@@ -4,8 +4,8 @@ name: "Create and merge Pull Request"
 description: |
   Create or update a signed pull request and wait for GitHub to confirm the merge.
   If there is no pull request to merge, the action succeeds with both merge outputs empty.
-  When the repository allows auto-merge, GitHub merges after required reviews and checks pass.
-  Otherwise, the action requests an immediate merge with administrator privileges by default.
+  By default, an authorized bot can merge without a manual approval, even when auto-merge is enabled.
+  The action waits for pending checks before requesting a bypass and fails if those checks fail.
   The action verifies the expected head and waits up to 30 minutes for the merged ref and commit SHA.
   A timeout fails the step and leaves any pending GitHub merge request in place.
 author: hoverkraft
@@ -16,8 +16,8 @@ branding:
 inputs:
   github-token:
     description: |
-      GitHub token for creating and merging pull request (permissions contents: write and pull-requests: write).
-      See https://github.com/peter-evans/create-pull-request#action-inputs.
+      The token needs write access to contents and pull requests. For bypass, grant read access to checks and commit statuses.
+      To skip reviews, use a GitHub App allowed to bypass only the review ruleset. The default token cannot grant itself that permission.
     default: ${{ github.token }}
     required: false
   branch:
@@ -39,9 +39,10 @@ inputs:
     required: false
   bypass-branch-protection:
     description: |
-      Request administrator privileges for an immediate merge when repository auto-merge is disabled.
-      Set to `false` to respect required reviews, checks and merge queues even in that case.
-      When the repository allows auto-merge, the action always respects branch rules.
+      Request `gh pr merge --admin` when approval is missing or repository auto-merge is disabled.
+      GitHub enforces the token's permissions. A broadly privileged token can bypass other protections too.
+      The action never requests a bypass for a merge queue or a review requesting changes.
+      Set to `false` to use GitHub auto-merge when available or a normal merge otherwise.
     default: "true"
     required: false
   merge-method:

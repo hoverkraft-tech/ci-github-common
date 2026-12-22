@@ -12,7 +12,21 @@ export function parsePullRequestNumber(pullNumberRaw) {
 	return Number.parseInt(pullNumberRaw, 10);
 }
 
-export function mergeCommand(env, { repository, pullNumber, autoMerge }) {
+export function mergeMode({ autoMergeAllowed, pullRequest }, bypass) {
+	const canBypass =
+		bypass &&
+		!pullRequest.isMergeQueueEnabled &&
+		pullRequest.reviewDecision !== "CHANGES_REQUESTED";
+	if (
+		canBypass &&
+		(!autoMergeAllowed || pullRequest.reviewDecision === "REVIEW_REQUIRED")
+	) {
+		return "--admin";
+	}
+	return autoMergeAllowed ? "--auto" : null;
+}
+
+export function mergeCommand(env, { repository, pullNumber }) {
 	const mergeMethod = (env.MERGE_METHOD ?? "rebase").trim();
 	const mergeCommitTitle = (env.PULL_REQUEST_TITLE ?? "").trim();
 	const mergeCommitMessage = env.PULL_REQUEST_COMMIT_MESSAGE ?? "";
@@ -46,12 +60,6 @@ export function mergeCommand(env, { repository, pullNumber, autoMerge }) {
 		String(pullNumber),
 	];
 
-	if (autoMerge) {
-		args.push("--auto");
-	} else if (bypassBranchProtection === "true") {
-		args.push("--admin");
-	}
-
 	if (mergeMethod !== "rebase" && mergeCommitTitle) {
 		args.push("--subject", mergeCommitTitle);
 	}
@@ -60,5 +68,10 @@ export function mergeCommand(env, { repository, pullNumber, autoMerge }) {
 		args.push("--body", mergeCommitMessage);
 	}
 
-	return { args, expectedHeadSha, mergeMethod };
+	return {
+		args,
+		expectedHeadSha,
+		mergeMethod,
+		bypass: bypassBranchProtection === "true",
+	};
 }
