@@ -30,11 +30,12 @@
 
 ## Overview
 
-Create or update a signed pull request after generating and validating files.
-The action verifies the pull request head and reads the repository's auto-merge setting.
-If enabled, GitHub merges once required reviews and checks pass. The action returns as soon as
-GitHub confirms the merge or schedules it.
-If disabled, the action requests an immediate merge with administrator privileges by default.
+Create or update a signed pull request and wait for GitHub to confirm the merge.
+Call this action only when there are changes to merge. It fails if no pull request is available.
+When the repository allows auto-merge, GitHub merges after required reviews and checks pass.
+Otherwise, the action requests an immediate merge with administrator privileges by default.
+The action verifies the expected head and waits up to 30 minutes for the merged ref and commit SHA.
+A timeout fails the step and leaves any pending GitHub merge request in place.
 
 For this action to work you must explicitly allow GitHub Actions to create pull requests.
 See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository>.
@@ -123,10 +124,10 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
 
 ## Outputs
 
-| **Output**       | **Description**                                                                  |
-| ---------------- | -------------------------------------------------------------------------------- |
-| **`merged-ref`** | The fully qualified ref updated by the merge. Empty while auto-merge is pending. |
-| **`merged-sha`** | The merged commit SHA. Empty while auto-merge is pending.                        |
+| **Output**       | **Description**                                             |
+| ---------------- | ----------------------------------------------------------- |
+| **`merged-ref`** | The fully qualified ref updated by the merge.               |
+| **`merged-sha`** | The commit SHA at the merged ref after the merge completes. |
 
 <!-- outputs:end -->
 

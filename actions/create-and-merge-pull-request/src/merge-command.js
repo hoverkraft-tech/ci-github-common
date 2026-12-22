@@ -4,15 +4,20 @@ const mergeMethodFlags = {
 	squash: "--squash",
 };
 
-const parsePullRequestNumber = (pullNumberRaw) => {
-	if (!/^[0-9]+$/.test(pullNumberRaw)) {
+export function parsePullRequestNumber(pullNumberRaw) {
+	if (!pullNumberRaw) {
+		throw new Error(
+			"No pull request to merge. Check for changes before calling this action.",
+		);
+	}
+	if (!/^[1-9][0-9]*$/.test(pullNumberRaw)) {
 		throw new Error(`Invalid pull request number: ${pullNumberRaw}`);
 	}
 
 	return Number.parseInt(pullNumberRaw, 10);
-};
+}
 
-export function mergeCommand(env, repository, autoMerge) {
+export function mergeCommand(env, { repository, pullNumber, autoMerge }) {
 	const mergeMethod = (env.MERGE_METHOD ?? "rebase").trim();
 	const mergeCommitTitle = (env.PULL_REQUEST_TITLE ?? "").trim();
 	const mergeCommitMessage = env.PULL_REQUEST_COMMIT_MESSAGE ?? "";
@@ -35,7 +40,6 @@ export function mergeCommand(env, repository, autoMerge) {
 		throw new Error("bypass-branch-protection must be true or false.");
 	}
 
-	const pullNumber = parsePullRequestNumber(env.PULL_REQUEST_NUMBER ?? "");
 	const args = [
 		"pr",
 		"merge",
@@ -61,5 +65,5 @@ export function mergeCommand(env, repository, autoMerge) {
 		args.push("--body", mergeCommitMessage);
 	}
 
-	return { args, expectedHeadSha, mergeMethod, pullNumber };
+	return { args, expectedHeadSha, mergeMethod };
 }
