@@ -53,7 +53,7 @@ configuration and missing presets fail the check.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/lint-pull-request-title@73862de42705ab6c0002356ede16ab29aacde805 # 8.0.0
+- uses: hoverkraft-tech/ci-github-common/actions/quality/lint-pull-request-title@fd66ce494a3ce4df1a2e57ba2b9683ae832a00a8 # 8.0.1
 ```
 
 <!-- usage:end -->
