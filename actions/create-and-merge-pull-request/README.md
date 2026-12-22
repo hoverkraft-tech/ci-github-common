@@ -31,7 +31,7 @@
 ## Overview
 
 Create or update a signed pull request and wait for GitHub to confirm the merge.
-Call this action only when there are changes to merge. It fails if no pull request is available.
+If there is no pull request to merge, the action succeeds with both merge outputs empty.
 When the repository allows auto-merge, GitHub merges after required reviews and checks pass.
 Otherwise, the action requests an immediate merge with administrator privileges by default.
 The action verifies the expected head and waits up to 30 minutes for the merged ref and commit SHA.
@@ -124,10 +124,10 @@ See <https://docs.github.com/en/repositories/managing-your-repositorys-settings-
 
 ## Outputs
 
-| **Output**       | **Description**                                             |
-| ---------------- | ----------------------------------------------------------- |
-| **`merged-ref`** | The fully qualified ref updated by the merge.               |
-| **`merged-sha`** | The commit SHA at the merged ref after the merge completes. |
+| **Output**       | **Description**                                                                  |
+| ---------------- | -------------------------------------------------------------------------------- |
+| **`merged-ref`** | The fully qualified ref updated by the merge. Empty if there is no pull request. |
+| **`merged-sha`** | The commit SHA at the merged ref. Empty if there is no pull request.             |
 
 <!-- outputs:end -->
 
