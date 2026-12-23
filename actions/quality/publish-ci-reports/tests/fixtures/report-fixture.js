@@ -29,6 +29,18 @@ export function createReportFixture(t) {
 			path.join(dir, "report.json"),
 			JSON.stringify({ artifactName: name || "artifact", ...value }),
 		);
+		if (value.coverage) {
+			const target = path.join(dir, "coverage");
+			fs.mkdirSync(target);
+			fs.writeFileSync(
+				path.join(target, "Summary.json"),
+				JSON.stringify({ summary: value.coverage }),
+			);
+			fs.writeFileSync(
+				path.join(target, "Cobertura.xml"),
+				'<coverage line-rate="1"/>',
+			);
+		}
 		return dir;
 	};
 	return { directory, publicationDirectory, report, write };

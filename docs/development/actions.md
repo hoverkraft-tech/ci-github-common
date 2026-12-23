@@ -24,9 +24,14 @@ suppresses coverage measurements in the comment even with `comment` selected.
 The Actions summary retains coverage details.
 
 Preparation reads validator exit codes and failure output beside Super-Linter's
-native summary. ReportGenerator merges the normalized Cobertura files during
-publication. Its JSON summary supplies the combined totals and its `cjson`
-report supplies uncovered line ranges across all projects.
+native summary. For a single coverage producer, publication keeps its validated
+summary and mapped Cobertura file. ReportGenerator supplies the uncovered line
+map (`cjson`). For multiple producers it also merges the measurements. LCOV
+producers preserve branch identities by mapping only source paths. Identical
+LCOV files count once per language. If any producer for a language lacks
+mapped LCOV, that language uses mapped Cobertura throughout to keep overlapping
+files together. This cannot recover branches omitted by the XML export.
+GitHub, Codecov and Coveralls can share the same upload file for one language.
 Publication reads individual test failures from CTRF artifacts and renders
 diagnostic excerpts as escaped text. Keep large payloads out of step environments.
 The renderer budgets 60,000 UTF-8 bytes for comments and 480,000 for summaries,

@@ -88,6 +88,7 @@ export class CollectReports {
 			tests: staged.testCount > 0,
 			lint: staged.lintCount > 0,
 			coverage: Object.values(staged.coverage).flat().join(";"),
+			"coverage-types": staged.coverageTypes,
 			native,
 			comment: data.comment,
 			header,
