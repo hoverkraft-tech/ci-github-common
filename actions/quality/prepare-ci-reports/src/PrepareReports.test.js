@@ -40,6 +40,31 @@ function createPreparationFixture(t, exec) {
 }
 
 describe("PrepareReports", () => {
+	it("retains the declared check when optional lint output is absent", async (t) => {
+		// Arrange
+		const fixture = createPreparationFixture(t);
+		const definition = JSON.stringify({
+			name: "Composer validation",
+			reports: [{ kind: "lint", optional: true }],
+		});
+
+		// Act
+		const { root } = await fixture.action.prepare({
+			...fixture.options,
+			definition,
+			directory: "",
+			outcome: "failure",
+		});
+		await fixture.action.finish(root, "skipped");
+
+		// Assert
+		const report = JSON.parse(fs.readFileSync(path.join(root, "report.json")));
+		assert.deepEqual(report.kinds, ["lint"]);
+		assert.deepEqual(report.reports, []);
+		assert.deepEqual(report.errors, []);
+		assert.equal(fixture.outputs.outcome, "failure");
+	});
+
 	it("ESLint diagnostics preserve severity and repository-relative locations", async (t) => {
 		// Arrange
 		const fixture = createPreparationFixture(t, {

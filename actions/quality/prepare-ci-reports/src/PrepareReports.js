@@ -42,6 +42,7 @@ export class PrepareReports {
 			pathMapping: check["path-mapping"],
 			subject: check.subject,
 			outcome,
+			kinds: [...new Set(check.reports.map(({ kind }) => kind))],
 			run: String(this.context.runId),
 			attempt: process.env.GITHUB_RUN_ATTEMPT || "1",
 			sha: this.context.payload.pull_request?.head.sha || this.context.sha,
@@ -57,7 +58,13 @@ export class PrepareReports {
 			name: check.name,
 			variant: bundle.variant,
 		};
-		await this.#collect(directory, root, check.reports, bundle, options);
+		await this.#collect(
+			directory || root,
+			root,
+			check.reports,
+			bundle,
+			options,
+		);
 		bundle.artifactName = `ci-report-${bundle.attempt}-${this.context.job}-${randomUUID()}`;
 		fs.writeFileSync(path.join(root, "report.json"), JSON.stringify(bundle));
 		this.core.setOutput("directory", root);
