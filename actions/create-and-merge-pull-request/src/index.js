@@ -1,74 +1,5 @@
 import { setTimeout as delay } from "node:timers/promises";
-import {
-	mergeCommand,
-	mergeMode,
-	parsePullRequestNumber,
-} from "./merge-command.js";
-
-const maxAttempts = 10;
-const mergeTimeoutMinutes = 30;
-
-async function waitForMerge({
-	getPullRequest,
-	requestMerge,
-	pullNumber,
-	sleep,
-	now,
-}) {
-	const deadline = now() + mergeTimeoutMinutes * 60_000;
-	let interval = 1000;
-	let requested = false;
-	while (true) {
-		const pullRequest = await getPullRequest();
-		if (
-			pullRequest.merged === true &&
-			pullRequest.base?.ref &&
-			pullRequest.merge_commit_sha
-		) {
-			return pullRequest;
-		}
-
-		const remaining = deadline - now();
-		if (remaining <= 0) {
-			throw new Error(
-				`Timed out after ${mergeTimeoutMinutes} minutes waiting for a verified merge of pull request #${pullNumber}. Check its reviews, checks and merge queue.`,
-			);
-		}
-		if (!requested && !pullRequest.merged) {
-			requested = await requestMerge(pullRequest);
-			if (requested) continue;
-		}
-		await sleep(Math.min(interval, remaining));
-		interval = Math.min(2 * interval, 30_000);
-	}
-}
-
-async function mergePolicy(github, repo, number, bypass) {
-	const { repository } = await github.graphql(
-		`query($owner: String!, $repo: String!, $number: Int!, $bypass: Boolean!) {
-			repository(owner: $owner, name: $repo) {
-				autoMergeAllowed
-				pullRequest(number: $number) {
-					headRefOid
-					isInMergeQueue
-					isMergeQueueEnabled
-					reviewDecision
-					statusCheckRollup @include(if: $bypass) { state }
-				}
-			}
-		}`,
-		{ ...repo, number, bypass },
-	);
-	if (
-		typeof repository?.autoMergeAllowed !== "boolean" ||
-		!repository.pullRequest
-	) {
-		throw new Error(
-			`Cannot determine the auto-merge setting for ${repo.owner}/${repo.repo}.`,
-		);
-	}
-	return repository;
-}
+import { mergeCommand } from "./merge-command.js";
 
 export async function run({
 	github,
@@ -77,88 +8,139 @@ export async function run({
 	exec,
 	env = process.env,
 	sleep = delay,
-	now = Date.now,
 }) {
-	const pullNumber = parsePullRequestNumber(env.PULL_REQUEST_NUMBER);
+	const maxAttempts = 10;
+	const requiredWorkflowsError = "Required workflow";
 	const repository = `${context.repo.owner}/${context.repo.repo}`;
-	const { args, expectedHeadSha, mergeMethod, bypass } = mergeCommand(env, {
+	const { args, expectedHeadSha, mergeMethod, pullNumber } = mergeCommand(
+		env,
 		repository,
-		pullNumber,
-	});
+	);
+	const getRetryDelayMs = (attempt) => Math.min(1000 * 2 ** attempt, 10000);
 
-	const verifyHead = (sha) => {
-		if (sha !== expectedHeadSha) {
-			throw new Error(
-				`Pull request #${pullNumber} head changed after creation.`,
-			);
+	const waitFor = async ({
+		run,
+		isComplete,
+		shouldRetry = () => true,
+		onAttempt = () => {},
+		getRetryMessage,
+		getFailureMessage,
+		getTimeoutMessage,
+	}) => {
+		for (let attempt = 0; attempt < maxAttempts; attempt++) {
+			const result = await run();
+
+			onAttempt(result);
+
+			if (isComplete(result)) {
+				return result;
+			}
+
+			if (!shouldRetry(result)) {
+				throw new Error(getFailureMessage(result));
+			}
+
+			const retryDelayMs = getRetryDelayMs(attempt);
+			core.debug(getRetryMessage(result, retryDelayMs));
+			await sleep(retryDelayMs);
 		}
+
+		throw new Error(getTimeoutMessage());
 	};
 
 	const getPullRequest = async () => {
 		const { data: pullRequest } = await github.rest.pulls.get({
-			...context.repo,
+			owner: context.repo.owner,
+			repo: context.repo.repo,
 			pull_number: pullNumber,
 		});
-		verifyHead(pullRequest.head?.sha);
-		if (pullRequest.state === "closed" && !pullRequest.merged) {
-			throw new Error(`Pull request #${pullNumber} closed without merging.`);
-		}
+
 		return pullRequest;
 	};
 
-	let attempts = 0;
-	const requestMerge = async (pr) => {
-		const policy = await mergePolicy(github, context.repo, pullNumber, bypass);
-		const { pullRequest } = policy;
-		verifyHead(pullRequest.headRefOid);
-		if (pullRequest.isInMergeQueue) return true;
-
-		const mode = mergeMode(policy, bypass);
-		if (mode === "--auto" && pr.auto_merge?.merge_method === mergeMethod)
-			return true;
-
-		const checks = pullRequest.statusCheckRollup?.state;
-		if (mode === "--admin" && checks && checks !== "SUCCESS") {
-			if (checks === "PENDING" || checks === "EXPECTED") return false;
-			throw new Error(
-				`Checks failed on pull request #${pullNumber}. Refusing to bypass them.`,
-			);
-		}
-
-		attempts++;
-		if (pr.mergeable !== true) {
-			if (attempts < maxAttempts) return false;
-			throw new Error(
-				`Pull request #${pullNumber} is not mergeable after ${maxAttempts} attempts (${pr.mergeable_state ?? "unknown"}).`,
-			);
-		}
-		const { exitCode, stdout, stderr } = await exec.getExecOutput(
-			"gh",
-			mode ? [...args, mode] : args,
-			{
-				env,
-				ignoreReturnCode: true,
-				silent: true,
+	const waitForMergeablePullRequest = () =>
+		waitFor({
+			run: async () => {
+				const pullRequest = await getPullRequest();
+				if (pullRequest.head?.sha !== expectedHeadSha) {
+					throw new Error(
+						`Pull request #${pullNumber} head changed after creation; refusing to merge.`,
+					);
+				}
+				return pullRequest;
 			},
-		);
-		if (exitCode === 0) return true;
+			isComplete: (pullRequest) => pullRequest.mergeable === true,
+			onAttempt: (pullRequest) => {
+				if (pullRequest.mergeable !== true) {
+					core.debug(
+						`Pull request is not mergeable, mergeable_state: ${pullRequest.mergeable_state}`,
+					);
+				}
+			},
+			getRetryMessage: (_pullRequest, retryDelayMs) =>
+				`Retrying mergeability check in ${retryDelayMs}ms...`,
+			getFailureMessage: () =>
+				`Pull request #${pullNumber} cannot be retried because it is not mergeable.`,
+			getTimeoutMessage: () =>
+				`Pull request #${pullNumber} is not mergeable after ${maxAttempts} attempts`,
+		});
 
-		const message = [stdout, stderr].filter(Boolean).join("\n").trim();
-		if (attempts < maxAttempts && message.includes("Required workflow"))
-			return false;
-		throw new Error(`Failed to merge pull request #${pullNumber}: ${message}`);
+	const mergePullRequest = async () => {
+		core.debug(
+			`Merging pull request #${pullNumber} for repository ${repository} with method ${mergeMethod}...`,
+		);
+
+		const { exitCode, stdout, stderr } = await exec.getExecOutput("gh", args, {
+			env,
+			ignoreReturnCode: true,
+			silent: true,
+		});
+
+		return {
+			mergeExitCode: exitCode,
+			mergeOutputs: [stdout, stderr].filter(Boolean).join("\n").trim(),
+		};
 	};
 
-	core.info(
-		`Waiting for GitHub to confirm the merge of pull request #${pullNumber}.`,
-	);
-	const merged = await waitForMerge({
-		getPullRequest,
-		requestMerge,
-		pullNumber,
-		sleep,
-		now,
+	const verifyMergedPullRequest = async (mergeOutputs) => {
+		const pullRequest = await waitFor({
+			run: getPullRequest,
+			isComplete: (currentPullRequest) =>
+				Boolean(
+					currentPullRequest.merged &&
+						currentPullRequest.base.ref &&
+						currentPullRequest.merge_commit_sha,
+				),
+			getRetryMessage: (_pullRequest, retryDelayMs) =>
+				`Pull request merge has not been reflected by the REST API yet, retrying in ${retryDelayMs}ms...`,
+			getFailureMessage: () =>
+				`Pull request merge verification stopped before completion: ${mergeOutputs}`,
+			getTimeoutMessage: () =>
+				`Pull request merge succeeded but timed out while waiting for REST API verification: ${mergeOutputs}`,
+		});
+
+		core.setOutput("merged-ref", `refs/heads/${pullRequest.base.ref}`);
+		core.setOutput("merged-sha", pullRequest.merge_commit_sha);
+	};
+
+	await waitForMergeablePullRequest();
+
+	const { mergeOutputs } = await waitFor({
+		run: mergePullRequest,
+		isComplete: ({ mergeExitCode }) => mergeExitCode === 0,
+		shouldRetry: ({ mergeOutputs }) =>
+			mergeOutputs.includes(requiredWorkflowsError),
+		onAttempt: ({ mergeExitCode, mergeOutputs }) => {
+			core.debug(`Merge outputs: ${mergeOutputs}`);
+			core.debug(`Merge exit code: ${mergeExitCode}`);
+		},
+		getRetryMessage: (_result, retryDelayMs) =>
+			`Pull request is not mergeable yet because some of required workflow check issues, retrying in ${retryDelayMs}ms...`,
+		getFailureMessage: ({ mergeOutputs }) =>
+			`Failed to merge pull request: ${mergeOutputs}`,
+		getTimeoutMessage: () =>
+			`Failed to merge pull request after ${maxAttempts} attempts`,
 	});
-	core.setOutput("merged-ref", `refs/heads/${merged.base.ref}`);
-	core.setOutput("merged-sha", merged.merge_commit_sha);
+
+	await verifyMergedPullRequest(mergeOutputs);
 }

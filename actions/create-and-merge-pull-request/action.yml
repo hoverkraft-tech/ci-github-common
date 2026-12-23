@@ -1,15 +1,14 @@
 # To use the built-in token, allow GitHub Actions to create pull requests in the
 # [repository settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
-# To use a GitHub App, install it on the repository and pass both App inputs.
-# The action creates a short-lived token scoped to this repository.
+# To use a GitHub App, install it on this repository with write access to contents and pull requests.
 name: "Create and merge Pull Request"
 description: |
-  Create or update a signed pull request and wait for GitHub to confirm the merge.
-  If there is no pull request to merge, the action succeeds with both merge outputs empty.
-  By default, an authorized bot can merge without a manual approval, even when auto-merge is enabled.
-  The action waits for pending checks before requesting a bypass and fails if those checks fail.
-  The action verifies the expected head and waits up to 30 minutes for the merged ref and commit SHA.
-  A timeout fails the step and leaves any pending GitHub merge request in place.
+  Action to create and merge Pull Request.
+  Set GitHub Actions bot as author, then merge the created commit with the configured strategy.
+  Run generation and validation before calling this action. It attempts the merge immediately;
+  it does not wait for the pull request's CI or enable GitHub's optional auto-merge feature.
+  Administrator bypass is enabled by default. Set bypass-branch-protection to false to request a normal merge.
+  A pull request head change after creation prevents the merge.
 author: hoverkraft
 branding:
   icon: git-pull-request
@@ -18,18 +17,17 @@ branding:
 inputs:
   github-token:
     description: |
-      Used when no GitHub App credentials are supplied.
-      The token needs write access to contents and pull requests. For bypass, grant read access to checks and commit statuses.
-      To skip reviews, use a GitHub App allowed to bypass only the review ruleset. The default token cannot grant itself that permission.
+      GitHub token for creating and merging pull request (permissions contents: write and pull-requests: write).
+      See https://github.com/peter-evans/create-pull-request#action-inputs.
     default: ${{ github.token }}
     required: false
   github-app-client-id:
     description: |
-      Client ID of the installed GitHub App. Supply with `github-app-key` to take precedence over `github-token`.
-      Grant the App write access to contents and pull requests and read access to checks and commit statuses.
+      Client ID of the installed GitHub App. Set it with `github-app-key` to create a token scoped to this repository.
+      The App token takes precedence over `github-token` for both PR creation and merge.
     required: false
   github-app-key:
-    description: "Private key of the GitHub App. Pass it from a secret together with `github-app-client-id`."
+    description: "Private key of the GitHub App. Pass the PEM contents from a secret together with `github-app-client-id`."
     required: false
   branch:
     description: "The pull request branch name"
@@ -39,10 +37,10 @@ inputs:
     required: true
   body:
     description: "The pull request body"
-    required: false
+    required: true
   commit-message:
-    description: "Commit message for the pull request branch. Defaults to the title. An explicit message also sets the merge or squash commit body."
-    required: false
+    description: "The commit message for the pull request and, for merge/squash merges, the merged commit body"
+    required: true
   add-paths:
     description: |
       Newline-separated paths to include in the commit, forwarded to peter-evans/create-pull-request.
@@ -50,10 +48,8 @@ inputs:
     required: false
   bypass-branch-protection:
     description: |
-      Request `gh pr merge --admin` when approval is missing or repository auto-merge is disabled.
-      GitHub enforces the token's permissions. A broadly privileged token can bypass other protections too.
-      The action never requests a bypass for a merge queue or a review requesting changes.
-      Set to `false` to use GitHub auto-merge when available or a normal merge otherwise.
+      Request administrator merge privileges with --admin. Requires a token allowed to bypass the repository's rules.
+      This can bypass required reviews, status checks and merge queues. The expected PR head is still checked.
     default: "true"
     required: false
   merge-method:
@@ -65,10 +61,10 @@ inputs:
 
 outputs:
   merged-ref:
-    description: "The fully qualified ref updated by the merge. Empty if there is no pull request."
+    description: "The fully qualified ref updated by the merge."
     value: ${{ steps.merge-pull-request.outputs.merged-ref }}
   merged-sha:
-    description: "The commit SHA at the merged ref. Empty if there is no pull request."
+    description: "The commit SHA at the merged ref after the merge completes."
     value: ${{ steps.merge-pull-request.outputs.merged-sha }}
 
 runs:
@@ -90,8 +86,6 @@ runs:
         private-key: ${{ inputs.github-app-key }}
         permission-contents: write
         permission-pull-requests: write
-        permission-checks: read
-        permission-statuses: read
 
     - id: github-actions-bot-user
       uses: $/actions/get-github-actions-bot-user
@@ -107,7 +101,7 @@ runs:
         branch: ${{ inputs.branch }}
         title: ${{ inputs.title }}
         body: ${{ inputs.body }}
-        commit-message: ${{ inputs.commit-message || inputs.title }}
+        commit-message: ${{ inputs.commit-message }}
         add-paths: ${{ inputs.add-paths }}
         author: ${{ steps.github-actions-bot-user.outputs.name }} <${{ steps.github-actions-bot-user.outputs.email }}>
         committer: ${{ steps.github-actions-bot-user.outputs.name }} <${{ steps.github-actions-bot-user.outputs.email }}>

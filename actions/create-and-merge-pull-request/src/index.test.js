@@ -4,26 +4,9 @@ import { run } from "./index.js";
 
 const headSha = "a".repeat(40);
 const mergedSha = "b".repeat(40);
-const mergedPullRequest = {
-	state: "closed",
-	merged: true,
-	merge_commit_sha: mergedSha,
-};
-const expectedOutputs = {
-	"merged-ref": "refs/heads/main",
-	"merged-sha": mergedSha,
-};
 
-function scenario({
-	autoMergeAllowed = false,
-	isInMergeQueue = false,
-	mergePolicy = {},
-	env = {},
-	mergeResult,
-	pullRequest,
-} = {}) {
+function scenario({ env = {}, mergeResult, pullRequest } = {}) {
 	let merged = false;
-	let elapsed = 0;
 	const outputs = {};
 	const get = mock.fn(async () => ({
 		data: {
@@ -41,28 +24,16 @@ function scenario({
 		return { exitCode: 0, stdout: "Merged", stderr: "" };
 	});
 	const parameters = {
-		github: {
-			graphql: async () => ({
-				repository: {
-					autoMergeAllowed,
-					pullRequest: { headRefOid: headSha, isInMergeQueue, ...mergePolicy },
-				},
-			}),
-			rest: { pulls: { get } },
-		},
+		github: { rest: { pulls: { get } } },
 		context: { repo: { owner: "example", repo: "repository" } },
 		core: {
 			debug: mock.fn(),
-			info: mock.fn(),
 			setOutput: (key, value) => {
 				outputs[key] = value;
 			},
 		},
 		exec: { getExecOutput },
-		now: () => elapsed,
-		sleep: mock.fn(async (ms) => {
-			elapsed += ms;
-		}),
+		sleep: mock.fn(async () => {}),
 		env: { PULL_REQUEST_NUMBER: "123", PULL_REQUEST_HEAD_SHA: headSha, ...env },
 	};
 	return { parameters, outputs, get, getExecOutput };
@@ -89,218 +60,10 @@ describe("create-and-merge-pull-request", () => {
 			headSha,
 			"123",
 		]);
-		assert.deepEqual(setup.outputs, expectedOutputs);
-	});
-
-	for (const [status, autoMerge] of [
-		["auto-merge", { merge_method: "squash" }],
-		["the merge queue", null],
-	]) {
-		it(`waits for ${status} and returns the actual squash commit after review`, async () => {
-			// Arrange
-			const pullRequest = { state: "open", merge_commit_sha: "c".repeat(40) };
-			const setup = scenario({
-				autoMergeAllowed: true,
-				env: { MERGE_METHOD: "squash" },
-				pullRequest,
-			});
-			setup.getExecOutput.mock.mockImplementation(async () => {
-				pullRequest.auto_merge = autoMerge;
-				return { exitCode: 0 };
-			});
-			setup.parameters.sleep.mock.mockImplementationOnce(async () => {
-				assert.deepEqual(setup.outputs, {});
-				Object.assign(pullRequest, mergedPullRequest);
-			});
-
-			// Act
-			await run(setup.parameters);
-			const args = setup.getExecOutput.mock.calls[0].arguments[1];
-
-			// Assert
-			assert.ok(args.includes("--auto"));
-			assert.ok(args.includes("--squash"));
-			assert.ok(!args.includes("--admin"));
-			assert.equal(args[args.indexOf("--match-head-commit") + 1], headSha);
-			assert.equal(setup.getExecOutput.mock.callCount(), 1);
-			assert.deepEqual(setup.outputs, expectedOutputs);
+		assert.deepEqual(setup.outputs, {
+			"merged-ref": "refs/heads/main",
+			"merged-sha": mergedSha,
 		});
-	}
-
-	it("respects an explicit opt-out of bypass when GitHub requires review", async () => {
-		// Arrange
-		const setup = scenario({
-			autoMergeAllowed: true,
-			mergePolicy: { reviewDecision: "REVIEW_REQUIRED" },
-			env: { BYPASS_BRANCH_PROTECTION: "false" },
-		});
-
-		// Act
-		await run(setup.parameters);
-
-		// Assert
-		const args = setup.getExecOutput.mock.calls[0].arguments[1];
-		assert.ok(args.includes("--auto"));
-		assert.ok(!args.includes("--admin"));
-		assert.deepEqual(setup.outputs, expectedOutputs);
-	});
-
-	it("uses an authorized direct merge for a required review even if auto-merge is pending", async () => {
-		// Arrange
-		const setup = scenario({
-			autoMergeAllowed: true,
-			mergePolicy: {
-				reviewDecision: "REVIEW_REQUIRED",
-				statusCheckRollup: { state: "SUCCESS" },
-			},
-			pullRequest: { auto_merge: { merge_method: "squash" } },
-			env: { MERGE_METHOD: "squash" },
-		});
-
-		// Act
-		await run(setup.parameters);
-		const args = setup.getExecOutput.mock.calls[0].arguments[1];
-
-		// Assert
-		assert.ok(args.includes("--admin"));
-		assert.ok(!args.includes("--auto"));
-		assert.ok(args.includes("--squash"));
-		assert.equal(args[args.indexOf("--match-head-commit") + 1], headSha);
-		assert.deepEqual(setup.outputs, expectedOutputs);
-	});
-
-	it("reports a denied review bypass instead of scheduling a merge that needs approval", async () => {
-		// Arrange
-		const setup = scenario({
-			autoMergeAllowed: true,
-			mergePolicy: { reviewDecision: "REVIEW_REQUIRED" },
-			mergeResult: { exitCode: 1, stderr: "Review bypass denied" },
-		});
-
-		// Act and assert
-		await assert.rejects(run(setup.parameters), /Review bypass denied/);
-		assert.equal(setup.getExecOutput.mock.callCount(), 1);
-		assert.ok(
-			setup.getExecOutput.mock.calls[0].arguments[1].includes("--admin"),
-		);
-		assert.deepEqual(setup.outputs, {});
-	});
-
-	for (const [reason, mergePolicy] of [
-		[
-			"a required merge queue",
-			{ reviewDecision: "REVIEW_REQUIRED", isMergeQueueEnabled: true },
-		],
-		["a request for changes", { reviewDecision: "CHANGES_REQUESTED" }],
-	]) {
-		it(`never bypasses ${reason}`, async () => {
-			// Arrange
-			const setup = scenario({
-				autoMergeAllowed: true,
-				mergePolicy,
-			});
-
-			// Act
-			await run(setup.parameters);
-			const args = setup.getExecOutput.mock.calls[0].arguments[1];
-
-			// Assert
-			assert.ok(args.includes("--auto"));
-			assert.ok(!args.includes("--admin"));
-		});
-	}
-
-	it("waits for checks before using the review exemption", async () => {
-		// Arrange
-		const statusCheckRollup = { state: "PENDING" };
-		const setup = scenario({
-			autoMergeAllowed: true,
-			mergePolicy: { reviewDecision: "REVIEW_REQUIRED", statusCheckRollup },
-		});
-		setup.parameters.sleep.mock.mockImplementationOnce(async () => {
-			assert.equal(setup.getExecOutput.mock.callCount(), 0);
-			statusCheckRollup.state = "SUCCESS";
-		});
-
-		// Act
-		await run(setup.parameters);
-
-		// Assert
-		assert.equal(setup.parameters.sleep.mock.callCount(), 1);
-		assert.ok(
-			setup.getExecOutput.mock.calls[0].arguments[1].includes("--admin"),
-		);
-		assert.deepEqual(setup.outputs, expectedOutputs);
-	});
-
-	it("refuses a review bypass when checks fail", async () => {
-		// Arrange
-		const setup = scenario({
-			autoMergeAllowed: true,
-			mergePolicy: {
-				reviewDecision: "REVIEW_REQUIRED",
-				statusCheckRollup: { state: "FAILURE" },
-			},
-		});
-
-		// Act and assert
-		await assert.rejects(run(setup.parameters), /checks failed/i);
-		assert.equal(setup.getExecOutput.mock.callCount(), 0);
-		assert.deepEqual(setup.outputs, {});
-	});
-
-	it("stops before merging when the repository auto-merge setting is unavailable", async () => {
-		// Arrange
-		const setup = scenario({ autoMergeAllowed: null });
-
-		// Act and assert
-		await assert.rejects(run(setup.parameters), /auto-merge setting/);
-		assert.equal(setup.getExecOutput.mock.callCount(), 0);
-	});
-
-	for (const [status, options] of [
-		["auto-merge", { pullRequest: { auto_merge: { merge_method: "rebase" } } }],
-		["merge queue", { isInMergeQueue: true }],
-	]) {
-		it(`waits for an existing ${status} request without repeating it`, async () => {
-			// Arrange
-			const pullRequest = {
-				state: "open",
-				mergeable: null,
-				...options.pullRequest,
-			};
-			const setup = scenario({
-				autoMergeAllowed: true,
-				...options,
-				pullRequest,
-			});
-			setup.parameters.sleep.mock.mockImplementationOnce(async () => {
-				Object.assign(pullRequest, mergedPullRequest);
-			});
-
-			// Act
-			await run(setup.parameters);
-
-			// Assert
-			assert.equal(setup.getExecOutput.mock.callCount(), 0);
-			assert.deepEqual(setup.outputs, expectedOutputs);
-		});
-	}
-
-	it("rejects a head change during the wait for auto-merge", async () => {
-		// Arrange
-		const pullRequest = {
-			state: "open",
-			auto_merge: { merge_method: "rebase" },
-		};
-		const setup = scenario({ autoMergeAllowed: true, pullRequest });
-		setup.parameters.sleep.mock.mockImplementationOnce(async () => {
-			pullRequest.head = { sha: "c".repeat(40) };
-		});
-
-		// Act and assert
-		await assert.rejects(run(setup.parameters), /head changed/);
-		assert.deepEqual(setup.outputs, {});
 	});
 
 	it("branch protection failures never escalate to administrator merge", async () => {
@@ -333,7 +96,6 @@ describe("create-and-merge-pull-request", () => {
 
 			// Assert
 			assert.ok(args.includes("--admin"));
-			assert.ok(!args.includes("--auto"));
 			assert.equal(args[args.indexOf("--match-head-commit") + 1], headSha);
 		});
 	}
@@ -341,21 +103,6 @@ describe("create-and-merge-pull-request", () => {
 	it("refuses a head change before invoking the merge command", async () => {
 		// Arrange
 		const setup = scenario({ pullRequest: { head: { sha: "c".repeat(40) } } });
-
-		// Act and assert
-		await assert.rejects(run(setup.parameters), /head changed/);
-		assert.equal(setup.getExecOutput.mock.callCount(), 0);
-		assert.deepEqual(setup.outputs, {});
-	});
-
-	it("refuses to bypass review using checks for another commit", async () => {
-		// Arrange
-		const setup = scenario({
-			mergePolicy: {
-				headRefOid: "c".repeat(40),
-				reviewDecision: "REVIEW_REQUIRED",
-			},
-		});
 
 		// Act and assert
 		await assert.rejects(run(setup.parameters), /head changed/);
@@ -472,43 +219,17 @@ describe("create-and-merge-pull-request", () => {
 		assert.equal(setup.getExecOutput.mock.callCount(), 0);
 	});
 
-	it("fails if the pull request closes without merging", async () => {
+	it("a successful command is not reported as a completed merge until GitHub confirms it", async () => {
 		// Arrange
 		const setup = scenario({
-			autoMergeAllowed: true,
-			pullRequest: { state: "closed" },
+			mergeResult: { exitCode: 0, stdout: "Queued", stderr: "" },
 		});
 
 		// Act and assert
-		await assert.rejects(run(setup.parameters), /closed without merging/);
-		assert.equal(setup.getExecOutput.mock.callCount(), 0);
+		await assert.rejects(
+			run(setup.parameters),
+			/timed out.*merge verification|timed out.*verification/,
+		);
 		assert.deepEqual(setup.outputs, {});
 	});
-
-	for (const [description, pullRequest] of [
-		["a queued request", { state: "open" }],
-		[
-			"a pending auto-merge",
-			{ state: "open", auto_merge: { merge_method: "rebase" } },
-		],
-		["a merge with no commit SHA", { merged: true, merge_commit_sha: null }],
-		[
-			"a merge with no base ref",
-			{ merged: true, base: {}, merge_commit_sha: mergedSha },
-		],
-	]) {
-		it(`times out without either output for ${description}`, async () => {
-			// Arrange
-			const setup = scenario({
-				autoMergeAllowed: true,
-				pullRequest,
-				mergeResult: { exitCode: 0, stdout: "Queued", stderr: "" },
-			});
-
-			// Act and assert
-			await assert.rejects(run(setup.parameters), /timed out/i);
-			assert.equal(setup.parameters.now(), 30 * 60 * 1000);
-			assert.deepEqual(setup.outputs, {});
-		});
-	}
 });

@@ -4,29 +4,15 @@ const mergeMethodFlags = {
 	squash: "--squash",
 };
 
-export function parsePullRequestNumber(pullNumberRaw) {
-	if (!/^[1-9][0-9]*$/.test(pullNumberRaw)) {
+const parsePullRequestNumber = (pullNumberRaw) => {
+	if (!/^[0-9]+$/.test(pullNumberRaw)) {
 		throw new Error(`Invalid pull request number: ${pullNumberRaw}`);
 	}
 
 	return Number.parseInt(pullNumberRaw, 10);
-}
+};
 
-export function mergeMode({ autoMergeAllowed, pullRequest }, bypass) {
-	const canBypass =
-		bypass &&
-		!pullRequest.isMergeQueueEnabled &&
-		pullRequest.reviewDecision !== "CHANGES_REQUESTED";
-	if (
-		canBypass &&
-		(!autoMergeAllowed || pullRequest.reviewDecision === "REVIEW_REQUIRED")
-	) {
-		return "--admin";
-	}
-	return autoMergeAllowed ? "--auto" : null;
-}
-
-export function mergeCommand(env, { repository, pullNumber }) {
+export function mergeCommand(env, repository) {
 	const mergeMethod = (env.MERGE_METHOD ?? "rebase").trim();
 	const mergeCommitTitle = (env.PULL_REQUEST_TITLE ?? "").trim();
 	const mergeCommitMessage = env.PULL_REQUEST_COMMIT_MESSAGE ?? "";
@@ -44,11 +30,11 @@ export function mergeCommand(env, { repository, pullNumber }) {
 			"A valid pull request head SHA from the creation step is required.",
 		);
 	}
-
 	if (!["true", "false"].includes(bypassBranchProtection)) {
 		throw new Error("bypass-branch-protection must be true or false.");
 	}
 
+	const pullNumber = parsePullRequestNumber(env.PULL_REQUEST_NUMBER ?? "");
 	const args = [
 		"pr",
 		"merge",
@@ -60,6 +46,10 @@ export function mergeCommand(env, { repository, pullNumber }) {
 		String(pullNumber),
 	];
 
+	if (bypassBranchProtection === "true") {
+		args.push("--admin");
+	}
+
 	if (mergeMethod !== "rebase" && mergeCommitTitle) {
 		args.push("--subject", mergeCommitTitle);
 	}
@@ -68,10 +58,5 @@ export function mergeCommand(env, { repository, pullNumber }) {
 		args.push("--body", mergeCommitMessage);
 	}
 
-	return {
-		args,
-		expectedHeadSha,
-		mergeMethod,
-		bypass: bypassBranchProtection === "true",
-	};
+	return { args, expectedHeadSha, mergeMethod, pullNumber };
 }
