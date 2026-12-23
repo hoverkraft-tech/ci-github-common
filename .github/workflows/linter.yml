@@ -14,7 +14,8 @@
 # regardless of the calling job name. Failed lint runs still retain diagnostics.
 # Super-Linter saves its native report for the publisher. Only publish-ci-reports
 # displays the consolidated summary; lint annotations remain available.
-# CodeQL findings stay in code scanning; Ratchet diagnostics stay in workflow logs.
+# Ratchet reports its outcome under Lint and annotates unpinned references.
+# CodeQL findings stay in code scanning.
 #
 # ### Commit messages
 #
@@ -344,10 +345,16 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses:
+      - id: ratchet
+        uses:
           "docker://ghcr.io/sethvargo/ratchet:0.12.0@sha256:ba6a286f8a53899714d17f8\
           9f45134678577431ca483b8000b5dba9267eee36c"
-        if: ${{ needs.prepare-actions-linting.outputs.action-files }}
         with:
-          args: "lint --format human --format actions ${{
-            needs.prepare-actions-linting.outputs.action-files }}"
+          args: lint --format actions ${{ needs.prepare-actions-linting.outputs.action-files }}
+
+      - name: Report Ratchet result
+        if: ${{ !cancelled() && steps.ratchet.outcome != 'skipped' }}
+        uses: $/actions/quality/prepare-ci-reports
+        with:
+          definition: '{"name":"Ratchet","reports":[{"kind":"lint","optional":true}]}'
+          outcome: ${{ steps.ratchet.outcome }}

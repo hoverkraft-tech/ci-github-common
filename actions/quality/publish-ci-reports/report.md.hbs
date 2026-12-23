@@ -27,10 +27,10 @@
 | Check | Result | Summary |
 | ----- | ------ | ------- |
 {{#if lint.count}}
-| 🧹 Lint | {{#if lint.problemChecks}}❌ Needs attention ({{lint.problemChecks}}){{else}}✅ Passed{{/if}} | {{#if validators}}Validators · {{passedValidators}} passed · {{failedValidators}} failed{{else}}{{lint.passedChecks}} passed{{/if}}{{#if lint.issues}} · {{lint.issues}} findings{{/if}} |
+| 🧹 Lint | {{#if lint.problemChecks}}❌ Needs attention ({{lint.problemChecks}}){{else}}✅ Passed{{/if}} | {{lint.passedChecks}} passed{{#if validators}} · Validators · {{passedValidators}} passed · {{failedValidators}} failed{{/if}}{{#if lint.issues}} · {{lint.issues}} findings{{/if}} |
 {{/if}}
 {{#if tests.count}}
-| 🧪 Tests | {{#if tests.problemChecks}}❌ Needs attention{{else}}✅ Passed{{/if}} | **{{tests.passed}} passed** · **{{tests.failed}} failed** · **{{tests.skipped}} skipped**{{#if tests.unresolved}} · {{tests.unresolved}} pending or unknown{{/if}} |
+| 🧪 Tests | {{#if tests.problemChecks}}❌ Needs attention{{else}}✅ Passed{{/if}} | {{#if tests.hasResults}}**{{tests.passed}} passed** · **{{tests.failed}} failed** · **{{tests.skipped}} skipped**{{#if tests.unresolved}} · {{tests.unresolved}} pending or unknown{{/if}}{{else}}{{tests.passedChecks}} of {{tests.count}} checks passed{{/if}} |
 {{/if}}
 {{#if coverage}}
 | 📊 Coverage | **{{coverage.linecoverage}}% lines** | {{#if coverage.totalbranches}}{{coverage.branchcoverage}}% branches · {{/if}}{{coverage.missed}} uncovered lines |
@@ -49,7 +49,7 @@
 {{/if}}
 {{#if problems}}
 {{#each problems}}
-- {{outcome}} · **{{text name}}**{{#if repeated}} ({{executions}} runs){{/if}} · {{text project}}{{#if variant}} · {{text variant}}{{/if}}
+- {{outcome}} · **{{text name}}**{{#if repeated}} ({{executions}} runs){{/if}} · {{text project}}{{#if variant}} · {{text variant}}{{/if}} · [View logs]({{@root.runUrl}})
 {{/each}}
 
 {{/if}}
@@ -78,7 +78,7 @@ No diagnostic excerpt available. [Inspect the workflow run]({{@root.runUrl}}).
 | Check | Project | Context | Result | Findings |
 | ----- | ------- | ------- | ------ | -------: |
 {{#each lint.rows}}
-| {{> check}} | {{outcome}} | {{#if toolOwned}}-{{else}}{{issues}}{{/if}} |
+| {{> check}} | {{outcome}} | {{#if hasFindingsCount}}{{issues}}{{else}}-{{/if}} |
 {{/each}}
 {{#if validators}}
 
@@ -123,10 +123,12 @@ No diagnostic excerpt available. [Inspect the workflow run]({{@root.runUrl}}).
 | Check | Project | Context | Result | Passed | Failed | Skipped |
 | ----- | ------- | ------- | ------ | -----: | -----: | ------: |
 {{#each tests.rows}}
-| {{> check}} | {{outcome}} | {{passed}} | {{failed}} | {{skipped}} |
+| {{> check}} | {{outcome}} | {{#if hasResults}}{{passed}} | {{failed}} | {{skipped}}{{else}}- | - | -{{/if}} |
 {{/each}}
 
-Totals count test executions across runtimes.
+{{#if tests.hasResults}}
+Totals count reported test executions across runtimes.
+{{/if}}
 
 </details>
 

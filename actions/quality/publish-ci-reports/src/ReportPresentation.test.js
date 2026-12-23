@@ -125,6 +125,39 @@ function lintCheck(fixture, output) {
 }
 
 describe("ReportPresentation", () => {
+	it("shows command outcomes without inventing diagnostics or test counts", async (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const checks = [
+			{ ...fixture.report, name: "Composer validation", kinds: ["lint"] },
+			{
+				...fixture.report,
+				name: "Ratchet",
+				kinds: ["lint"],
+				outcome: "failure",
+			},
+			{ ...fixture.report, name: "Smoke checks", kinds: ["test"] },
+		];
+
+		// Act
+		const { comment, summary, failures } = await render(fixture, { checks });
+
+		// Assert
+		for (const body of [comment, summary]) {
+			assert.match(body, /Lint .*Needs attention \(1\)/);
+			assert.ok(
+				body.includes(
+					"[View logs](https://github.com/org/repo/actions/runs/1)",
+				),
+			);
+			assert.match(body, /Ratchet .*❌ Failed \| - \|/);
+			assert.match(body, /Composer validation .*✅ Passed \| - \|/);
+			assert.match(body, /Smoke checks .*✅ Passed \| - \| - \| - \|/);
+			assert.doesNotMatch(body, /0 passed|No structured results received/);
+		}
+		assert.deepEqual(failures, []);
+	});
+
 	it("keeps failures visible, separates categories and escapes untrusted diagnostics", async (t) => {
 		// Arrange
 		const fixture = createReportFixture(t);

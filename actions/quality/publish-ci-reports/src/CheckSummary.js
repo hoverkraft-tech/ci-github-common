@@ -10,6 +10,7 @@ export class CheckSummary {
 		const successful = rows.filter((row) => !row.attention);
 		return {
 			count: rows.length,
+			hasResults: rows.some((row) => row.hasResults),
 			problemChecks: attention.length,
 			passedChecks: successful.length,
 			attention,
@@ -24,8 +25,10 @@ export class CheckSummary {
 	}
 
 	rows(kind) {
-		const selected = this.checks.filter((check) =>
-			check.reports.some((report) => report.kind === kind),
+		const selected = this.checks.filter(
+			(check) =>
+				(kind !== "coverage" && check.kinds?.includes(kind)) ||
+				check.reports.some((report) => report.kind === kind),
 		);
 		const groups = Map.groupBy(selected, (check) =>
 			CheckSummary.key(check, kind),
@@ -85,6 +88,7 @@ export class CheckSummary {
 				severity
 			],
 			attention: severity > 0,
+			hasResults: reports.length > 0,
 			executions: checks.length,
 			repeated: checks.length > 1,
 			...totals,
@@ -93,7 +97,7 @@ export class CheckSummary {
 				(total, report) => total + (report.issues || 0),
 				0,
 			),
-			toolOwned: reports.some((report) => report.toolOwned),
+			hasFindingsCount: reports.some((report) => report.issues != null),
 			coverage: separate ? null : first,
 			separate,
 		};

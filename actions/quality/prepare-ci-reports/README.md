@@ -70,10 +70,10 @@ results are retained after failures; unrelated files are not uploaded.
 
 ## Provider action contract
 
-The provider owns command execution and a fresh output directory. After the
-command, including failure, call `actions/quality/prepare-ci-reports` with:
+The provider owns command execution. After the command, including failure,
+call `actions/quality/prepare-ci-reports` with:
 
-- `directory`: the directory populated by this command.
+- `directory`: the fresh directory populated by this command, if it writes reports.
 - `outcome`: the command's actual step outcome.
 - `definition`: JSON containing `name`, repository-relative `project`, optional
   `variant`, and `reports` selectors.
@@ -93,6 +93,12 @@ directory. A combined Jest/Vitest report supplies tests and coverage and is
 retained once. Missing required kinds or malformed report files fail preparation;
 other valid evidence remains available. Coverage HTML and other ancillary outputs
 are ignored. The publisher receives the same normalized artifact contract.
+
+For a lint or test command that only returns an exit code, omit `directory`
+and declare `"reports": [{"kind": "lint", "optional": true}]` or the equivalent
+for `test`. The report shows the command outcome with a dash for unavailable
+counts. A failed command still fails the job. When a directory is supplied,
+optional reports are validated if present.
 
 A custom producer may use a `pattern` to narrow selection, relative to its fresh
 directory, or a `format` for another Reviewdog-supported format. Those are provider
@@ -130,8 +136,7 @@ same basename in different projects remain separate when merged.
 ```yaml
 - uses: hoverkraft-tech/ci-github-common/actions/quality/prepare-ci-reports@5a2aa09e1eb17b18a932d2a88625e87e0c966f4b # 8.1.0
   with:
-    # Fresh report directory populated by the producer command.
-    # This input is required.
+    # Fresh report directory populated by the producer command. Omit only for checks without report files.
     directory: ""
 
     # JSON name, project, variant and required report kinds, with optional coverage language. Supported native files are discovered automatically; a pattern can narrow selection for custom producers.
@@ -150,7 +155,7 @@ same basename in different projects remain separate when merged.
 
 | **Input**        | **Description**                                                                                                                                                                                   | **Required** | **Default** |
 | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ | ----------- |
-| **`directory`**  | Fresh report directory populated by the producer command.                                                                                                                                         | **true**     | -           |
+| **`directory`**  | Fresh report directory populated by the producer command. Omit only for checks without report files.                                                                                              | **false**    | -           |
 | **`definition`** | JSON name, project, variant and required report kinds, with optional coverage language. Supported native files are discovered automatically; a pattern can narrow selection for custom producers. | **true**     | -           |
 | **`outcome`**    | Actual producer command outcome (success, failure or cancelled).                                                                                                                                  | **true**     | -           |
 
