@@ -36,7 +36,7 @@ Action to resolve and validate a working directory path.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/working-directory@5a2aa09e1eb17b18a932d2a88625e87e0c966f4b # 8.1.0
+- uses: hoverkraft-tech/ci-github-common/actions/working-directory@e0ea80d168caa4f3dc587cc957e0e4bd086ee33e # 8.1.1
   with:
     # Relative or absolute working directory path to resolve.
     # Default: `.`

@@ -23,7 +23,7 @@ Integration-test helper only. Production producers retain all native evidence.
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/quality/discard-report-fixtures@5a2aa09e1eb17b18a932d2a88625e87e0c966f4b # 8.1.0
+- uses: hoverkraft-tech/ci-github-common/actions/quality/discard-report-fixtures@e0ea80d168caa4f3dc587cc957e0e4bd086ee33e # 8.1.1
   with:
     # Comma-separated result artifact IDs, after their expected failures have been asserted.
     # This input is required.
