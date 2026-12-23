@@ -39,7 +39,7 @@ Action to get Pull request or issue number
 ## Usage
 
 ```yaml
-- uses: hoverkraft-tech/ci-github-common/actions/get-issue-number@8236de65f1b3ceab260e7f5fd6bcab99c25940f0 # 8.0.2
+- uses: hoverkraft-tech/ci-github-common/actions/get-issue-number@5a2aa09e1eb17b18a932d2a88625e87e0c966f4b # 8.1.0
 ```
 
 <!-- usage:end -->
