@@ -21,14 +21,18 @@ export class CoveragePublication {
 		);
 		const include = [];
 		if (data.native) {
-			for (const [language, files] of Object.entries(data.coverage)) {
-				const target = path.posix.join("github", language.toLowerCase());
-				await this.exec.exec(tool, [
-					`-reports:${files.join(";")}`,
-					`-targetdir:${path.join(publicationDirectory, target)}`,
-					"-reporttypes:Cobertura",
-					"-verbosity:Warning",
-				]);
+			const languages = Object.entries(data.coverage);
+			for (const [language, files] of languages) {
+				let target = "coverage";
+				if (languages.length > 1) {
+					target = path.posix.join("github", language.toLowerCase());
+					await this.exec.exec(tool, [
+						`-reports:${files.join(";")}`,
+						`-targetdir:${path.join(publicationDirectory, target)}`,
+						"-reporttypes:Cobertura",
+						"-verbosity:Warning",
+					]);
+				}
 				include.push({
 					provider: "github",
 					language,

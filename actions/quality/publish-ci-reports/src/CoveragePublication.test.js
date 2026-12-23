@@ -45,8 +45,7 @@ describe("CoveragePublication", () => {
 		});
 	}
 
-	it("coverage uploads group each language once and keep portable paths for every selected provider", async (t) => {
-		// Arrange
+	function setupUploads(t, coverage) {
 		const fixture = createReportFixture(t);
 		fs.mkdirSync(path.join(fixture.publicationDirectory, "coverage"));
 		fs.writeFileSync(
@@ -62,10 +61,7 @@ describe("CoveragePublication", () => {
 			JSON.stringify({
 				native: true,
 				reporters: { coverage: ["auto", "codecov", "coveralls"] },
-				coverage: {
-					JavaScript: ["app.xml", "lib.xml"],
-					Python: ["service.xml"],
-				},
+				coverage,
 			}),
 		);
 		const outputs = {},
@@ -87,12 +83,38 @@ describe("CoveragePublication", () => {
 				},
 			},
 		});
-		// Act
-		await action.prepare({
-			directory: fixture.directory,
-			publicationDirectory: fixture.publicationDirectory,
-			tool: "reportgenerator",
+		return { fixture, outputs, merged, action };
+	}
+
+	it("reuses the published measurement for a single GitHub language", async (t) => {
+		// Arrange
+		const { fixture, action, outputs } = setupUploads(t, {
+			JavaScript: ["app.info", "lib.info"],
 		});
+
+		// Act
+		await action.prepare(fixture);
+
+		// Assert
+		const { include } = JSON.parse(outputs.matrix);
+		assert.deepEqual(
+			include.map(({ provider }) => provider),
+			["github", "codecov", "coveralls"],
+		);
+		assert.ok(include.every(({ file }) => file === "coverage/Cobertura.xml"));
+	});
+
+	it("coverage uploads group each language once and keep portable paths for every selected provider", async (t) => {
+		// Arrange
+		const { fixture, action, outputs, merged } = setupUploads(t, {
+			JavaScript: ["app.xml", "lib.xml"],
+			Python: ["service.xml"],
+		});
+
+		// Act
+		await action.prepare({ ...fixture, tool: "reportgenerator" });
+
+		// Assert
 		assert.equal(outputs.upload, true);
 		assert.deepEqual(merged, [
 			"-reports:app.xml;lib.xml",

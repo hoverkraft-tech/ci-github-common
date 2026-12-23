@@ -1,7 +1,8 @@
+import { hash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 
-/** Assemble this run's normalized artifacts without reparsing native formats. */
+/** Select this run's normalized artifacts and stage their publication inputs. */
 export class Collection {
 	constructor(directory, source) {
 		this.directory = directory;
@@ -69,7 +70,6 @@ export class Collection {
 		const directory = this.directory;
 		for (const folder of ["tests", "lint"])
 			fs.mkdirSync(path.join(directory, folder), { recursive: true });
-		const coverage = {};
 		let testCount = 0,
 			lintCount = 0;
 		for (const check of checks) {
@@ -85,21 +85,75 @@ export class Collection {
 						path.join(directory, "lint", `${lintCount++}.json`),
 					);
 			}
-			if (!check.coverage || check.errors.length) continue;
-			const measurements = check.reports.filter(
+		}
+		const measured = checks.filter(
+			(check) => check.coverage && !check.errors.length,
+		);
+		if (measured.length === 1) this.#retainCoverage(measured[0]);
+		return {
+			testCount,
+			lintCount,
+			coverage: this.#coverageInputs(measured),
+			coverageTypes:
+				measured.length === 1 ? "cjson" : "Cobertura;JsonSummary;cjson",
+		};
+	}
+
+	// A second pass through Cobertura loses branches without line hits.
+	// Only the uncovered line map (cjson) still needs to be generated.
+	#retainCoverage(check) {
+		const target = path.join(this.directory, "publication", "coverage");
+		fs.mkdirSync(target, { recursive: true });
+		for (const file of ["Cobertura.xml", "Summary.json"])
+			fs.copyFileSync(
+				Collection.file(check, `coverage/${file}`),
+				path.join(target, file),
+			);
+	}
+
+	#coverageInputs(checks) {
+		const producers = checks.map((check) => {
+			const reports = check.reports.filter(
 				(report) => report.kind === "coverage",
 			);
 			const names = [
-				...new Set(
-					measurements.map((report) => report.language).filter(Boolean),
-				),
+				...new Set(reports.map((report) => report.language).filter(Boolean)),
 			];
 			if (names.length > 1)
 				throw new Error(`One check must measure one language: ${check.name}`);
-			const language = names[0] || "Other";
-			coverage[language] ||= [];
-			coverage[language].push(Collection.file(check, "coverage/Cobertura.xml"));
+			const lcov =
+				reports.length > 0 &&
+				reports.every((report) => report.format === "lcov");
+			return { check, language: names[0] || "Other", reports, lcov };
+		});
+		// Different formats can describe the same file with different class names.
+		const coverage = Object.create(null);
+		for (const [language, group] of Map.groupBy(
+			producers,
+			(item) => item.language,
+		)) {
+			coverage[language] =
+				checks.length > 1 && group.every((item) => item.lcov)
+					? this.#distinctLcov(group)
+					: group.map(({ check }) =>
+							Collection.file(check, "coverage/Cobertura.xml"),
+						);
 		}
-		return { coverage, testCount, lintCount };
+		return coverage;
+	}
+
+	// ReportGenerator recalculates method hits when given identical LCOV twice.
+	#distinctLcov(group) {
+		const files = new Map();
+		for (const { check, reports } of group) {
+			for (const report of reports) {
+				const file = Collection.file(check, report.file);
+				if (/[;*?\r\n]/.test(file))
+					throw new Error("Invalid coverage input path.");
+				const digest = hash("sha256", fs.readFileSync(file));
+				if (!files.has(digest)) files.set(digest, file);
+			}
+		}
+		return [...files.values()];
 	}
 }

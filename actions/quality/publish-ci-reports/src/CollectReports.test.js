@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
 import { createReportFixture } from "../tests/fixtures/report-fixture.js";
 import { CollectReports } from "./CollectReports.js";
@@ -35,14 +33,7 @@ describe("CollectReports", () => {
 						reports: [{ kind: "coverage", language: "JavaScript" }],
 					}
 				: fixture.report;
-			const source = fixture.write("source", report);
-			if (coverage) {
-				fs.mkdirSync(path.join(source, "coverage"));
-				fs.writeFileSync(
-					path.join(source, "coverage/Cobertura.xml"),
-					'<coverage line-rate="1"/>',
-				);
-			}
+			fixture.write("source", report);
 			const outputs = {};
 			let calls = 0;
 			const action = new CollectReports({

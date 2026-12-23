@@ -1,9 +1,85 @@
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
 import { describe, it } from "node:test";
 import { createReportFixture } from "../tests/fixtures/report-fixture.js";
 import { Collection } from "./Collection.js";
 
 describe("Collection", () => {
+	it("keeps a single validated measurement even when it covers multiple files", (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const summary = { coverablelines: 2, coveredbranches: 1, totalbranches: 4 };
+		const directory = fixture.write("app", {
+			...fixture.report,
+			coverage: summary,
+		});
+		const reports = ["a", "b"].map((file) => ({ kind: "coverage", file }));
+		const check = { ...fixture.report, directory, coverage: summary, reports };
+
+		// Act
+		const staged = new Collection(fixture.directory).stage([
+			check,
+			{ ...check, errors: ["Invalid coverage"] },
+		]);
+
+		// Assert
+		const target = path.join(fixture.publicationDirectory, "coverage");
+		assert.equal(staged.coverageTypes, "cjson");
+		assert.deepEqual(
+			JSON.parse(fs.readFileSync(path.join(target, "Summary.json"))).summary,
+			summary,
+		);
+		assert.deepEqual(
+			fs.readFileSync(path.join(target, "Cobertura.xml")),
+			fs.readFileSync(path.join(directory, "coverage/Cobertura.xml")),
+		);
+	});
+
+	it("deduplicates mapped LCOV and keeps one merge format per language", (t) => {
+		// Arrange
+		const fixture = createReportFixture(t);
+		const write = (name, language, files) => {
+			const check = {
+				...fixture.report,
+				name,
+				coverage: { coverablelines: 1 },
+			};
+			const directory = fixture.write(name, check);
+			const report = { kind: "coverage", language };
+			const reports = files?.map((file) => {
+				fs.writeFileSync(
+					path.join(directory, file),
+					`SF:./${file}.js\nDA:1,1\nend_of_record\n`,
+				);
+				return { ...report, format: "lcov", file };
+			}) ?? [report];
+			return { ...check, directory, reports };
+		};
+		const checks = [
+			write("app", "TypeScript", ["a", "b"]),
+			write("lib", "TypeScript", ["a"]),
+			write("api", "JavaScript", ["c"]),
+			write("worker", "JavaScript"),
+		];
+
+		// Act
+		const staged = new Collection(fixture.directory).stage(checks);
+
+		// Assert
+		assert.deepEqual(
+			staged.coverage.TypeScript.map((file) => path.basename(file)),
+			["a", "b"],
+		);
+		assert.deepEqual(
+			staged.coverage.JavaScript,
+			checks
+				.slice(2)
+				.map((check) => path.join(check.directory, "coverage/Cobertura.xml")),
+		);
+		assert.match(staged.coverageTypes, /JsonSummary/);
+	});
+
 	it("replaces older attempts while retaining other runtimes and distinct executions", (t) => {
 		// Arrange
 		const fixture = createReportFixture(t);

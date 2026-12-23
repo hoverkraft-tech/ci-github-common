@@ -370,17 +370,21 @@ describe("PrepareReports", () => {
 		assert.match(bundle.errors.join("\n"), /leaves its directory/);
 	});
 
-	it("a converter's zero exit does not hide a rejected coverage file", async (t) => {
+	it("keeps LCOV branch identities and reports a rejected file even on a zero exit", async (t) => {
 		// Arrange
 		const fixture = createPreparationFixture(t);
-		for (const name of ["good.xml", "bad.xml"])
-			fs.writeFileSync(path.join(fixture.directory, name), "<coverage/>");
+		const branches = "BRDA:2,3,7,1\nBRDA:2,3,8,-\nDA:1,1\nend_of_record\n";
+		fs.writeFileSync(
+			path.join(fixture.directory, "good.info"),
+			`SF:source.js\n${branches}`,
+		);
+		fs.writeFileSync(path.join(fixture.directory, "bad.xml"), "<coverage/>");
 		const { root } = await fixture.action.prepare({
 			...fixture.options,
 			definition: JSON.stringify({
 				name: "Tests",
 				project: "app",
-				reports: [{ kind: "coverage", pattern: "*.xml" }],
+				reports: [{ kind: "coverage", pattern: "*" }],
 			}),
 		});
 		fs.mkdirSync(path.join(root, "coverage"));
@@ -394,17 +398,18 @@ describe("PrepareReports", () => {
 		);
 		fixture.action.exec = {
 			async getExecOutput(_command, args) {
+				const valid = args[0].endsWith(".info");
 				const target = args
 					.find((arg) => arg.startsWith("-targetdir:"))
 					.slice(11);
 				fs.mkdirSync(target);
 				fs.writeFileSync(
 					path.join(target, "Summary.json"),
-					JSON.stringify({ summary: { coverablelines: 1 } }),
+					JSON.stringify({ summary: { coverablelines: 1, parser: "LCov" } }),
 				);
 				return {
 					exitCode: 0,
-					stdout: "Error during reading report",
+					stdout: valid ? "" : "Error during reading report",
 					stderr: "",
 				};
 			},
@@ -421,8 +426,13 @@ describe("PrepareReports", () => {
 		const retained = JSON.parse(
 			fs.readFileSync(path.join(root, "report.json")),
 		);
-		assert.equal(retained.errors.length, 2);
+		assert.equal(retained.errors.length, 1);
 		assert.match(retained.errors[0], /Error during reading report/);
+		const lcov = retained.reports.find((report) => report.format === "lcov");
+		assert.equal(
+			fs.readFileSync(path.join(root, lcov.file), "utf8"),
+			`SF:./app/source.js\n${branches}`,
+		);
 		assert.match(
 			fs.readFileSync(path.join(root, "coverage", "Cobertura.xml"), "utf8"),
 			/filename="app\/source.js"/,

@@ -62,13 +62,17 @@ export class CoverageReports {
 		const validation = path.join(directory, ".coverage-validation");
 		for (const report of reports) {
 			try {
-				await this.#validate(
+				const measurement = await this.#validate(
 					directory,
 					report,
 					validation,
 					tool,
 					sourceDirectory,
 				);
+				if (measurement.parser === "LCov") {
+					this.#mapLcovSources(path.join(directory, report.file));
+					report.format = "lcov";
+				}
 			} catch (error) {
 				bundle.errors.push(`${report.file}: ${error.message}`);
 			} finally {
@@ -82,7 +86,9 @@ export class CoverageReports {
 			if (!(summary.coverablelines > 0))
 				throw new Error("Coverage contains no instrumented lines.");
 			bundle.coverage = summary;
-			this.#mapSources(path.join(directory, "coverage", "Cobertura.xml"));
+			this.#mapCoberturaSources(
+				path.join(directory, "coverage", "Cobertura.xml"),
+			);
 		} catch (error) {
 			bundle.errors.push(`Coverage source mapping: ${error.message}`);
 		}
@@ -107,9 +113,21 @@ export class CoverageReports {
 		).summary;
 		if (!(measurement.coverablelines > 0))
 			throw new Error("No instrumented source lines.");
+		return measurement;
 	}
 
-	#mapSources(coverageFile) {
+	// Preserve branch IDs and branches on lines without a line-hit record.
+	#mapLcovSources(file) {
+		const mapped = fs
+			.readFileSync(file, "utf8")
+			.replace(
+				/^SF:(.+)$/gm,
+				(_, source) => `SF:./${this.paths.resolve(source, true)}`,
+			);
+		fs.writeFileSync(file, mapped);
+	}
+
+	#mapCoberturaSources(coverageFile) {
 		const options = { ignoreAttributes: false, processEntities: false };
 		const parser = new XMLParser({
 			...options,
