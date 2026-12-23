@@ -1,5 +1,7 @@
-# For this action to work you must explicitly allow GitHub Actions to create pull requests.
-# See https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository.
+# To use the built-in token, allow GitHub Actions to create pull requests in the
+# [repository settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository).
+# To use a GitHub App, install it on the repository and pass both App inputs.
+# The action creates a short-lived token scoped to this repository.
 name: "Create and merge Pull Request"
 description: |
   Create or update a signed pull request and wait for GitHub to confirm the merge.
@@ -16,9 +18,18 @@ branding:
 inputs:
   github-token:
     description: |
+      Used when no GitHub App credentials are supplied.
       The token needs write access to contents and pull requests. For bypass, grant read access to checks and commit statuses.
       To skip reviews, use a GitHub App allowed to bypass only the review ruleset. The default token cannot grant itself that permission.
     default: ${{ github.token }}
+    required: false
+  github-app-client-id:
+    description: |
+      Client ID of the installed GitHub App. Supply with `github-app-key` to take precedence over `github-token`.
+      Grant the App write access to contents and pull requests and read access to checks and commit statuses.
+    required: false
+  github-app-key:
+    description: "Private key of the GitHub App. Pass it from a secret together with `github-app-client-id`."
     required: false
   branch:
     description: "The pull request branch name"
@@ -28,10 +39,10 @@ inputs:
     required: true
   body:
     description: "The pull request body"
-    required: true
+    required: false
   commit-message:
-    description: "The commit message for the pull request and, for merge/squash merges, the merged commit body"
-    required: true
+    description: "Commit message for the pull request branch. Defaults to the title. An explicit message also sets the merge or squash commit body."
+    required: false
   add-paths:
     description: |
       Newline-separated paths to include in the commit, forwarded to peter-evans/create-pull-request.
@@ -63,13 +74,32 @@ outputs:
 runs:
   using: "composite"
   steps:
+    - name: Validate GitHub App credentials
+      if: (inputs.github-app-client-id == '') != (inputs.github-app-key == '')
+      shell: bash
+      run: |
+        echo "::error::Set github-app-client-id and github-app-key together."
+        exit 1
+
+    - name: Create repository token
+      id: generate-token
+      if: inputs.github-app-client-id != ''
+      uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+      with:
+        client-id: ${{ inputs.github-app-client-id }}
+        private-key: ${{ inputs.github-app-key }}
+        permission-contents: write
+        permission-pull-requests: write
+        permission-checks: read
+        permission-statuses: read
+
     - id: github-actions-bot-user
       uses: $/actions/get-github-actions-bot-user
 
     - uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
       id: create-pull-request
       with:
-        token: ${{ inputs.github-token }}
+        token: ${{ steps.generate-token.outputs.token || inputs.github-token }}
         signoff: true
         sign-commits: true
         base: ${{ github.event.repository.default_branch }}
@@ -77,7 +107,7 @@ runs:
         branch: ${{ inputs.branch }}
         title: ${{ inputs.title }}
         body: ${{ inputs.body }}
-        commit-message: ${{ inputs.commit-message }}
+        commit-message: ${{ inputs.commit-message || inputs.title }}
         add-paths: ${{ inputs.add-paths }}
         author: ${{ steps.github-actions-bot-user.outputs.name }} <${{ steps.github-actions-bot-user.outputs.email }}>
         committer: ${{ steps.github-actions-bot-user.outputs.name }} <${{ steps.github-actions-bot-user.outputs.email }}>
@@ -88,7 +118,7 @@ runs:
       uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
       env:
         ACTION_PATH: ${{ github.action_path }}
-        GH_TOKEN: ${{ inputs.github-token }}
+        GH_TOKEN: ${{ steps.generate-token.outputs.token || inputs.github-token }}
         PULL_REQUEST_NUMBER: ${{ steps.create-pull-request.outputs.pull-request-number }}
         PULL_REQUEST_HEAD_SHA: ${{ steps.create-pull-request.outputs.pull-request-head-sha }}
         BYPASS_BRANCH_PROTECTION: ${{ inputs.bypass-branch-protection }}
@@ -96,7 +126,7 @@ runs:
         PULL_REQUEST_TITLE: ${{ inputs.title }}
         PULL_REQUEST_COMMIT_MESSAGE: ${{ inputs.commit-message }}
       with:
-        github-token: ${{ inputs.github-token }}
+        github-token: ${{ steps.generate-token.outputs.token || inputs.github-token }}
         script: |
           const { pathToFileURL } = require('node:url');
           const { join } = require('node:path');
