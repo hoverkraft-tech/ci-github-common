@@ -18,12 +18,12 @@
 	"dependencies": {
 		"ctrf": "0.6.0",
 		"eslint-formatter-rdjson": "1.0.6",
-		"fast-xml-parser": "5.12.1",
+		"fast-xml-parser": "5.12.2",
 		"istanbul-lib-coverage": "3.2.2",
 		"istanbul-lib-report": "3.0.1",
 		"istanbul-reports": "3.2.0",
 		"jest-junit": "17.0.0",
-		"junit-to-ctrf": "0.2.1",
+		"junit-to-ctrf": "0.2.4",
 		"xml": "1.0.1"
 	},
 	"devDependencies": {
