@@ -17,7 +17,7 @@ runs:
   using: composite
   steps:
     - name: TODO to Issue
-      uses: alstr/todo-to-issue-action@37bb7b56e58569ef273b60678048030a7f0c261a # v5.1.15
+      uses: alstr/todo-to-issue-action@b099e8a0fad177c640ba0dddff790b21e18e1fbe # v5.1.16
       with:
         IDENTIFIERS: |
           [
